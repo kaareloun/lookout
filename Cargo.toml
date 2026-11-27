@@ -1,0 +1,24 @@
+[package]
+name = "lookout"
+version = "0.1.0"
+edition = "2024"
+description = "A fast, good-looking system monitor for Linux and macOS, with Rosé Pine themes"
+license = "MIT"
+repository = "https://github.com/kaareloun/lookout"
+homepage = "https://lookout.kaarel.dev"
+readme = "README.md"
+keywords = ["htop", "system-monitor", "process", "gui", "egui"]
+categories = ["command-line-utilities", "gui"]
+
+[dependencies]
+dirs = "7.0.0"
+eframe = { version = "0.37.0", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
+libc = "0.2.191"
+png = "0.18"
+sysinfo = { version = "0.40.4", default-features = false, features = ["system", "user"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
