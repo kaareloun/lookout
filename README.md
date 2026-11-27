@@ -4,7 +4,7 @@ A fast, good-looking system monitor for Linux and macOS. It does what htop does,
 CPU per core, memory, swap and load at a glance, and a process list you can filter, sort, view as a
 tree, and stop. All on one screen.
 
-![Lookout process list](site/public/screenshots/processes.png)
+![Lookout process list](site/src/assets/screenshots/processes.png)
 
 - **Processes**: sort by any column, filter by name, command, user or PID, and press Tab for the
   tree view.
@@ -58,9 +58,7 @@ On a Mac, `Backspace` works for `Del`.
 
 ## Screens
 
-![Tree view in Catppuccin Latte](site/public/screenshots/tree.png)
-
-![The theme menu](site/public/screenshots/themes.png)
+![Tree view in Catppuccin Latte](site/src/assets/screenshots/tree.png)
 
 ## Develop
 

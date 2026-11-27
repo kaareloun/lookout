@@ -9,8 +9,6 @@ RUN pnpm build
 
 FROM joseluisq/static-web-server:2
 COPY --from=build /app/dist/client /public
-ENV SERVER_PORT=3000 \
-    SERVER_ROOT=/public \
-    SERVER_COMPRESSION=true \
-    SERVER_CACHE_CONTROL_HEADERS=true
+COPY sws.toml /etc/sws.toml
+ENV SERVER_CONFIG_FILE=/etc/sws.toml
 EXPOSE 3000

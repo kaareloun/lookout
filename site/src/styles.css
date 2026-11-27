@@ -4,7 +4,9 @@
 @import "@fontsource/montserrat/700.css";
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
-@import "tailwindcss";
+/* Scan only src/. Without this, Tailwind also scans dist/ in builds outside git (Dokkr), and the
+   pre-rendered HTML then links a CSS file that the client build never wrote. */
+@import "tailwindcss" source("./");
 
 /* Rosé Pine main on dark systems and dawn on light ones, like the app's System theme. */
 :root {

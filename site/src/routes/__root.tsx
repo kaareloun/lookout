@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 
+import processesShot from "~/assets/screenshots/processes.png";
 import css from "~/styles.css?url";
 
 const SITE = "https://lookout.kaarel.dev";
@@ -22,7 +23,7 @@ export const Route = createRootRoute({
       { property: "og:url", content: SITE },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
-      { property: "og:image", content: `${SITE}/screenshots/processes.png` },
+      { property: "og:image", content: `${SITE}${processesShot}` },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

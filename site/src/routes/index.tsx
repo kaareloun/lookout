@@ -1,5 +1,8 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+
+import processesShot from "~/assets/screenshots/processes.png";
+import treeShot from "~/assets/screenshots/tree.png";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -9,74 +12,87 @@ const INSTALL = [
   {
     id: "arch",
     label: "Arch Linux",
-    note: "From the AUR. lookout builds from source instead.",
+    note: "Prebuilt, from the AUR. The lookout package builds from source instead.",
     command: "yay -S lookout-bin",
   },
   {
     id: "brew",
     label: "Homebrew",
-    note: "macOS and Linux. Prebuilt, no Rust needed.",
+    note: "macOS and Linux. Prebuilt, so no Rust toolchain is needed.",
     command: "brew tap kaareloun/lookout https://github.com/kaareloun/lookout\nbrew install lookout",
   },
   {
     id: "cargo",
     label: "Cargo",
-    note: "Any platform with a current Rust.",
+    note: "Builds from source on any platform with a current Rust.",
     command: "cargo install --git https://github.com/kaareloun/lookout",
   },
 ] as const;
 
+const FACTS: [string, string][] = [
+  ["Filter", "Press / and type part of a name, a command line, a user or a PID."],
+  ["Sort", "Click a column. The busiest rows get a short meter next to the number."],
+  ["Tree", "Press Tab and every process sits under the one that started it."],
+  ["Stop", "Del sends SIGTERM, Shift+Del sends SIGKILL. Both ask first and report the result."],
+  ["Cores", "One bar per core, with three minutes of history for CPU, memory, swap and load."],
+  ["Cost", "Around 3% of one core. It samples every 1.5 seconds and redraws only on change."],
+];
+
 const KEYS: [string[], string][] = [
-  [["/"], "Filter by name, command, user or PID"],
+  [["/"], "Filter"],
   [["↑", "↓"], "Select a process"],
   [["Del"], "Terminate the selected process"],
-  [["Shift", "Del"], "Kill it, when it does not listen"],
-  [["Tab"], "Switch between list and tree"],
-  [["Space"], "Pause, so the list holds still"],
+  [["Shift", "Del"], "Kill it"],
+  [["Tab"], "List or tree"],
+  [["Space"], "Pause the list"],
   [["Esc"], "Clear the filter, then the selection"],
-  [["Ctrl", "F"], "Filter, the other way"],
+  [["Ctrl", "F"], "Filter"],
+];
+
+const THEMES = [
+  { name: "Rosé Pine", colors: ["#191724", "#c4a7e7", "#9ccfd8", "#eb6f92", "#f6c177"] },
+  { name: "Rosé Pine Moon", colors: ["#232136", "#c4a7e7", "#9ccfd8", "#eb6f92", "#f6c177"] },
+  { name: "Rosé Pine Dawn", colors: ["#faf4ed", "#907aa9", "#56949f", "#b4637a", "#ea9d34"] },
+  { name: "Catppuccin Mocha", colors: ["#181825", "#cba6f7", "#94e2d5", "#f38ba8", "#f9e2af"] },
+  { name: "Catppuccin Latte", colors: ["#e6e9ef", "#8839ef", "#179299", "#d20f39", "#df8e1d"] },
+  { name: "Tokyo Night", colors: ["#16161e", "#bb9af7", "#7dcfff", "#f7768e", "#e0af68"] },
+  { name: "Gruvbox Dark", colors: ["#1d2021", "#d3869b", "#8ec07c", "#fb4934", "#fabd2f"] },
+  { name: "Nord", colors: ["#2e3440", "#b48ead", "#88c0d0", "#bf616a", "#ebcb8b"] },
+  { name: "Dracula", colors: ["#21222c", "#bd93f9", "#8be9fd", "#ff5555", "#f1fa8c"] },
 ];
 
 function Home() {
   return (
-    <div className="min-h-screen bg-base font-sans">
+    <div className="min-h-dvh bg-base font-sans">
       <Nav />
       <main>
         <Hero />
-        <Features />
+        <Facts />
         <Themes />
         <Keys />
-        <Install />
       </main>
       <Footer />
     </div>
   );
 }
 
-function Logo({ size = "size-8" }: { size?: string }) {
-  return <img src="/favicon.svg" alt="" className={`${size} shrink-0`} />;
-}
-
 function Nav() {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-      <a href="/" className="flex items-center gap-3">
-        <Logo />
+      <a href="/" className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-iris">
+        <img src="/favicon.svg" alt="" className="size-8" />
         <span className="text-lg font-bold tracking-tight">Lookout</span>
       </a>
       <nav className="flex items-center gap-1 text-sm font-semibold text-subtle">
-        <a href="#keys" className="hidden rounded-lg px-3 py-2 hover:bg-hl-low hover:text-text sm:block">
+        <a href="#keys" className="hidden rounded-lg px-3 py-2 hover:bg-hl-low hover:text-text focus-visible:outline-2 focus-visible:outline-iris sm:block">
           Keys
-        </a>
-        <a href="#install" className="hidden rounded-lg px-3 py-2 hover:bg-hl-low hover:text-text sm:block">
-          Install
         </a>
         <a
           href={REPO}
-          className="ml-2 flex items-center gap-2 rounded-lg border border-hl-med bg-overlay px-3 py-2 text-text hover:bg-hl-med"
+          className="ml-2 flex items-center gap-2 rounded-lg border border-hl-med bg-overlay px-3 py-2 text-text hover:bg-hl-med focus-visible:outline-2 focus-visible:outline-iris"
         >
           <GitHubIcon />
-          GitHub
+          Source
         </a>
       </nav>
     </header>
@@ -86,23 +102,18 @@ function Nav() {
 function Hero() {
   return (
     <section className="mx-auto max-w-6xl px-6 pt-10 pb-20 sm:pt-16">
-      <div className="max-w-3xl">
-        <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-overlay px-3 py-1 font-mono text-xs text-subtle">
-          <span className="size-2 rounded-full bg-foam" />
-          Linux and macOS · Free and open source
-        </p>
-        <h1 className="text-5xl leading-tight font-bold tracking-tight text-balance sm:text-6xl">
-          htop, in a <span className="text-iris">window</span>.
-        </h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-subtle text-pretty">
-          Lookout shows every core, memory, swap and load at a glance, and every process in a list you can filter,
-          sort, see as a tree, and stop. One screen. Written in Rust.
-        </p>
-        <div className="mt-10 max-w-2xl">
-          <InstallTabs />
+      <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+        <div>
+          <h1 className="text-5xl leading-tight font-bold tracking-tight sm:text-6xl">htop, in a window.</h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-subtle text-pretty">
+            Lookout is a system monitor for Linux and macOS. It shows each CPU core, memory, swap and load, and lists
+            every process so you can find the one that misbehaves and stop it.
+          </p>
+          <p className="mt-6 font-mono text-xs text-muted">Free · MIT license · Rust</p>
         </div>
+        <InstallTabs />
       </div>
-      <Shot src="/screenshots/processes.png" alt="Lookout in Rosé Pine: CPU per core, memory, swap, load and the process list" className="mt-16" priority />
+      <Shot src={processesShot} alt="Lookout in Rosé Pine: a bar per CPU core, memory, swap, load average and the process list" className="mt-16" priority />
     </section>
   );
 }
@@ -111,15 +122,15 @@ function InstallTabs() {
   const [active, setActive] = useState<(typeof INSTALL)[number]["id"]>("arch");
   const current = INSTALL.find((i) => i.id === active) ?? INSTALL[0];
   return (
-    <div className="rounded-2xl bg-surface p-2 shadow-window ring-1 ring-hl-med">
-      <div role="tablist" className="flex gap-1 p-1">
+    <div id="install" className="rounded-2xl bg-surface p-2 shadow-window ring-1 ring-hl-med">
+      <div role="tablist" aria-label="Install with" className="flex gap-1 p-1">
         {INSTALL.map((i) => (
           <button
             key={i.id}
             role="tab"
             aria-selected={i.id === active}
             onClick={() => setActive(i.id)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-iris ${
               i.id === active ? "bg-iris/15 text-iris" : "text-subtle hover:text-text"
             }`}
           >
@@ -141,11 +152,11 @@ function Command({ text }: { text: string }) {
     setTimeout(() => setCopied(false), 1600);
   };
   return (
-    <div className="group relative mt-1 rounded-xl bg-base px-4 py-3.5 pr-20 ring-1 ring-hl-low">
+    <div className="relative mt-1 rounded-xl bg-base px-4 py-3.5 pr-20 ring-1 ring-hl-low">
       <pre className="overflow-x-auto font-mono text-sm leading-relaxed">
         {text.split("\n").map((line) => (
           <div key={line}>
-            <span className="select-none text-muted">$ </span>
+            <span className="text-muted select-none">$ </span>
             {line}
           </div>
         ))}
@@ -153,7 +164,7 @@ function Command({ text }: { text: string }) {
       <button
         onClick={copy}
         aria-label="Copy the command"
-        className="absolute top-2.5 right-2.5 rounded-md border border-hl-med bg-overlay px-2.5 py-1 text-xs font-semibold text-subtle hover:text-text"
+        className="absolute top-2.5 right-2.5 rounded-md border border-hl-med bg-overlay px-2.5 py-1 text-xs font-semibold text-subtle hover:text-text focus-visible:outline-2 focus-visible:outline-iris"
       >
         {copied ? "Copied" : "Copy"}
       </button>
@@ -164,114 +175,53 @@ function Command({ text }: { text: string }) {
 function Shot({ src, alt, className = "", priority = false }: { src: string; alt: string; className?: string; priority?: boolean }) {
   return (
     <figure className={`overflow-hidden rounded-2xl shadow-window ring-1 ring-hl-med ${className}`}>
-      <img
-        src={src}
-        alt={alt}
-        width={1360}
-        height={860}
-        loading={priority ? "eager" : "lazy"}
-        className="block h-auto w-full"
-      />
+      <img src={src} alt={alt} width={1360} height={860} loading={priority ? "eager" : "lazy"} className="block h-auto w-full" />
     </figure>
   );
 }
 
-const FEATURES = [
-  {
-    title: "Find it fast",
-    body: "Type to filter by name, command line, user or PID. Click a column to sort. The busiest rows carry a small meter, so they stand out.",
-    color: "text-iris",
-    icon: <SearchIcon />,
-  },
-  {
-    title: "See who started what",
-    body: "Press Tab and every process nests under its parent. Press it again for the flat list.",
-    color: "text-foam",
-    icon: <TreeIcon />,
-  },
-  {
-    title: "Stop it, safely",
-    body: "Terminate asks a process to quit. Kill stops it at once. Both ask first, and both show what happened.",
-    color: "text-love",
-    icon: <StopIcon />,
-  },
-  {
-    title: "Light on the machine",
-    body: "A native Rust app. It samples every 1.5 seconds and draws only when something changes.",
-    color: "text-gold",
-    icon: <BoltIcon />,
-  },
-];
-
-function Features() {
+function Facts() {
   return (
     <section className="border-y border-hl-low bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-6 py-20 sm:grid-cols-2">
-        {FEATURES.map((f) => (
-          <div key={f.title} className="flex gap-4">
-            <div className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-overlay ${f.color}`}>
-              {f.icon}
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold">{f.title}</h2>
-              <p className="mt-2 leading-relaxed text-subtle">{f.body}</p>
-            </div>
+      <dl className="mx-auto grid max-w-6xl gap-x-16 px-6 py-16 lg:grid-cols-2">
+        {FACTS.map(([label, text]) => (
+          <div key={label} className="flex gap-6 border-b border-hl-low py-5 last:border-b-0 lg:nth-last-2:border-b-0">
+            <dt className="w-16 shrink-0 pt-0.5 font-mono text-sm text-iris">{label}</dt>
+            <dd className="leading-relaxed text-subtle">{text}</dd>
           </div>
         ))}
-      </div>
+      </dl>
     </section>
   );
 }
-
-const VARIANTS = [
-  { name: "Rosé Pine", colors: ["#191724", "#c4a7e7", "#9ccfd8", "#eb6f92"] },
-  { name: "Rosé Pine Moon", colors: ["#232136", "#c4a7e7", "#9ccfd8", "#eb6f92"] },
-  { name: "Rosé Pine Dawn", colors: ["#faf4ed", "#907aa9", "#56949f", "#b4637a"] },
-  { name: "Catppuccin Mocha", colors: ["#181825", "#cba6f7", "#94e2d5", "#f38ba8"] },
-  { name: "Catppuccin Latte", colors: ["#e6e9ef", "#8839ef", "#179299", "#d20f39"] },
-  { name: "Tokyo Night", colors: ["#16161e", "#bb9af7", "#7dcfff", "#f7768e"] },
-  { name: "Gruvbox Dark", colors: ["#1d2021", "#d3869b", "#8ec07c", "#fb4934"] },
-  { name: "Nord", colors: ["#2e3440", "#b48ead", "#88c0d0", "#bf616a"] },
-  { name: "Dracula", colors: ["#21222c", "#bd93f9", "#8be9fd", "#ff5555"] },
-];
 
 function Themes() {
   return (
     <section className="mx-auto max-w-6xl px-6 py-24">
-      <div className="grid items-end gap-10 lg:grid-cols-2">
+      <div>
         <div>
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Your theme, picked up.</h2>
+          <h2 className="text-3xl font-bold tracking-tight">Themes</h2>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-subtle text-pretty">
-            Leave it on System and Lookout matches your desktop: a Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord
-            or Dracula GTK theme picks the same palette. Anything else gets dark or light. Or pick one yourself.
+            The default, System, reads your GTK theme. A Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord or Dracula
+            theme gets the matching palette, and any other theme gets dark or light. You can also pick one from the
+            menu.
           </p>
         </div>
-        <ul className="flex flex-wrap gap-3 lg:justify-end">
-          {VARIANTS.map((v) => (
-            <li key={v.name} className="flex items-center gap-2.5 rounded-xl bg-surface px-2.5 py-2 ring-1 ring-hl-med">
-              <span className="flex h-7 items-center gap-1 rounded-md px-1.5 ring-1 ring-hl-med" style={{ background: v.colors[0] }}>
-                {v.colors.slice(1).map((c) => (
-                  <span key={c} className="size-2.5 rounded-full" style={{ background: c }} />
+        <ul className="mt-10 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {THEMES.map((theme) => (
+            <li key={theme.name} className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2.5 ring-1 ring-hl-low">
+              <span className="flex h-5 w-14 shrink-0 overflow-hidden rounded ring-1 ring-hl-med">
+                {theme.colors.map((c, i) => (
+                  <span key={c} className={i === 0 ? "flex-2" : "flex-1"} style={{ background: c }} />
                 ))}
               </span>
-              <span className="text-sm font-semibold">{v.name}</span>
+              <span className="text-sm font-semibold">{theme.name}</span>
             </li>
           ))}
         </ul>
       </div>
-      <div className="mt-14 grid gap-6 lg:grid-cols-2">
-        <Shot src="/screenshots/tree.png" alt="The tree view in Catppuccin Latte, with a process selected" />
-        <Shot src="/screenshots/themes.png" alt="The theme menu, with System and nine palettes" />
-      </div>
+      <Shot src={treeShot} alt="The tree view in Catppuccin Latte, with a process selected and the Terminate and Kill buttons" className="mt-14" />
     </section>
-  );
-}
-
-function Kbd({ k }: { k: string }) {
-  return (
-    <kbd className="inline-flex min-w-8 justify-center rounded-md border border-hl-med bg-overlay px-2 py-1 font-mono text-xs font-medium text-subtle">
-      {k}
-    </kbd>
   );
 }
 
@@ -280,18 +230,22 @@ function Keys() {
     <section id="keys" className="border-y border-hl-low bg-surface">
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-3">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Keys first.</h2>
+          <h2 className="text-3xl font-bold tracking-tight">Keys</h2>
           <p className="mt-4 leading-relaxed text-subtle">
-            Everything works with the mouse, and everything works without it. On a Mac, Backspace stands in for
-            Delete.
+            Every action has a key. On a Mac, Backspace works where these say Del.
           </p>
         </div>
         <dl className="grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:col-span-2">
           {KEYS.map(([keys, what]) => (
-            <div key={what} className="flex items-center gap-4">
+            <div key={keys.join("+")} className="flex items-center gap-4">
               <dt className="flex w-28 shrink-0 gap-1.5">
                 {keys.map((k) => (
-                  <Kbd key={k} k={k} />
+                  <kbd
+                    key={k}
+                    className="inline-flex min-w-8 justify-center rounded-md border border-hl-med bg-overlay px-2 py-1 font-mono text-xs font-medium text-subtle"
+                  >
+                    {k}
+                  </kbd>
                 ))}
               </dt>
               <dd className="text-sm font-medium">{what}</dd>
@@ -303,92 +257,19 @@ function Keys() {
   );
 }
 
-function Install() {
-  return (
-    <section id="install" className="mx-auto max-w-6xl px-6 py-24">
-      <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Install</h2>
-      <p className="mt-4 max-w-xl text-lg text-subtle">Then run lookout, or open it from your app launcher.</p>
-      <div className="mt-10 grid gap-4">
-        {INSTALL.map((i) => (
-          <div key={i.id} className="rounded-2xl bg-surface p-5 ring-1 ring-hl-med lg:flex lg:items-center lg:gap-8">
-            <div className="mb-4 lg:mb-0 lg:w-64 lg:shrink-0">
-              <h3 className="font-semibold">{i.label}</h3>
-              <p className="mt-1 text-sm text-muted">{i.note}</p>
-            </div>
-            <div className="min-w-0 flex-1">
-              <Command text={i.command} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function Footer() {
   return (
-    <footer className="border-t border-hl-low">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-muted">
-        <div className="flex items-center gap-3">
-          <Logo size="size-6" />
-          <span>Lookout · MIT license</span>
-        </div>
-        <div className="flex gap-6 font-medium">
-          <a href={REPO} className="hover:text-text">
-            Source
-          </a>
-          <a href={`${REPO}/releases`} className="hover:text-text">
-            Releases
-          </a>
-          <a href="https://rosepinetheme.com" className="hover:text-text">
-            Rosé Pine
-          </a>
-        </div>
+    <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-muted">
+      <span>Lookout · MIT license</span>
+      <div className="flex gap-6 font-medium">
+        <a href={REPO} className="hover:text-text">
+          Source
+        </a>
+        <a href={`${REPO}/releases`} className="hover:text-text">
+          Releases
+        </a>
       </div>
     </footer>
-  );
-}
-
-function Svg({ children }: { children: ReactNode }) {
-  return (
-    <svg viewBox="0 0 16 16" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {children}
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <Svg>
-      <circle cx="7" cy="7" r="4.25" />
-      <path d="M10.2 10.2 13.5 13.5" />
-    </Svg>
-  );
-}
-
-function TreeIcon() {
-  return (
-    <Svg>
-      <path d="M3 2.5v8.5h4M3 6.5h4" />
-      <rect x="8" y="4.5" width="5.5" height="4" rx="1" />
-      <rect x="8" y="9" width="5.5" height="4" rx="1" />
-    </Svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <Svg>
-      <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
-    </Svg>
-  );
-}
-
-function BoltIcon() {
-  return (
-    <Svg>
-      <path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" />
-    </Svg>
   );
 }
 
