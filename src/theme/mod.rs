@@ -32,27 +32,72 @@ const fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
+/// The built-in palettes. Token names follow Rosé Pine; the other palettes map their colors onto them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Variant {
-    Main,
-    Moon,
-    Dawn,
+pub enum Palette {
+    RosePine,
+    RosePineMoon,
+    RosePineDawn,
+    CatppuccinMocha,
+    CatppuccinLatte,
+    TokyoNight,
+    GruvboxDark,
+    Nord,
+    Dracula,
 }
 
-impl Variant {
+impl Palette {
+    pub const ALL: [Palette; 9] = [
+        Palette::RosePine,
+        Palette::RosePineMoon,
+        Palette::RosePineDawn,
+        Palette::CatppuccinMocha,
+        Palette::CatppuccinLatte,
+        Palette::TokyoNight,
+        Palette::GruvboxDark,
+        Palette::Nord,
+        Palette::Dracula,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Palette::RosePine => "rose-pine",
+            Palette::RosePineMoon => "rose-pine-moon",
+            Palette::RosePineDawn => "rose-pine-dawn",
+            Palette::CatppuccinMocha => "catppuccin-mocha",
+            Palette::CatppuccinLatte => "catppuccin-latte",
+            Palette::TokyoNight => "tokyo-night",
+            Palette::GruvboxDark => "gruvbox-dark",
+            Palette::Nord => "nord",
+            Palette::Dracula => "dracula",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
-            Variant::Main => "Rosé Pine",
-            Variant::Moon => "Rosé Pine Moon",
-            Variant::Dawn => "Rosé Pine Dawn",
+            Palette::RosePine => "Rosé Pine",
+            Palette::RosePineMoon => "Rosé Pine Moon",
+            Palette::RosePineDawn => "Rosé Pine Dawn",
+            Palette::CatppuccinMocha => "Catppuccin Mocha",
+            Palette::CatppuccinLatte => "Catppuccin Latte",
+            Palette::TokyoNight => "Tokyo Night",
+            Palette::GruvboxDark => "Gruvbox Dark",
+            Palette::Nord => "Nord",
+            Palette::Dracula => "Dracula",
         }
     }
 
     pub fn theme(self) -> Theme {
         match self {
-            Variant::Main => Theme::MAIN,
-            Variant::Moon => Theme::MOON,
-            Variant::Dawn => Theme::DAWN,
+            Palette::RosePine => Theme::MAIN,
+            Palette::RosePineMoon => Theme::MOON,
+            Palette::RosePineDawn => Theme::DAWN,
+            Palette::CatppuccinMocha => Theme::CATPPUCCIN_MOCHA,
+            Palette::CatppuccinLatte => Theme::CATPPUCCIN_LATTE,
+            Palette::TokyoNight => Theme::TOKYO_NIGHT,
+            Palette::GruvboxDark => Theme::GRUVBOX_DARK,
+            Palette::Nord => Theme::NORD,
+            Palette::Dracula => Theme::DRACULA,
         }
     }
 }
@@ -60,27 +105,30 @@ impl Variant {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     System,
-    Fixed(Variant),
+    Fixed(Palette),
 }
 
 impl Choice {
     pub fn key(self) -> &'static str {
         match self {
             Choice::System => "system",
-            Choice::Fixed(Variant::Main) => "main",
-            Choice::Fixed(Variant::Moon) => "moon",
-            Choice::Fixed(Variant::Dawn) => "dawn",
+            Choice::Fixed(p) => p.key(),
         }
     }
 
     pub fn from_key(s: &str) -> Option<Choice> {
-        match s.trim() {
-            "system" => Some(Choice::System),
-            "main" => Some(Choice::Fixed(Variant::Main)),
-            "moon" => Some(Choice::Fixed(Variant::Moon)),
-            "dawn" => Some(Choice::Fixed(Variant::Dawn)),
-            _ => None,
+        let s = s.trim();
+        // Keys from 0.1.0, which had only the Rosé Pine variants.
+        let s = match s {
+            "main" => "rose-pine",
+            "moon" => "rose-pine-moon",
+            "dawn" => "rose-pine-dawn",
+            other => other,
+        };
+        if s == "system" {
+            return Some(Choice::System);
         }
+        Palette::ALL.into_iter().find(|p| p.key() == s).map(Choice::Fixed)
     }
 }
 
@@ -140,6 +188,126 @@ impl Theme {
         hl_low: hex(0xf4ede8),
         hl_med: hex(0xdfdad9),
         hl_high: hex(0xcecacd),
+    };
+
+    /// Catppuccin Mocha. Mantle is the page, base the cards, surface0 the controls.
+    pub const CATPPUCCIN_MOCHA: Theme = Theme {
+        dark: true,
+        base: hex(0x181825),
+        surface: hex(0x1e1e2e),
+        overlay: hex(0x313244),
+        muted: hex(0x6c7086),
+        subtle: hex(0x9399b2),
+        text: hex(0xcdd6f4),
+        love: hex(0xf38ba8),
+        gold: hex(0xf9e2af),
+        rose: hex(0xf2cdcd),
+        pine: hex(0x89b4fa),
+        foam: hex(0x94e2d5),
+        iris: hex(0xcba6f7),
+        hl_low: hex(0x232334),
+        hl_med: hex(0x45475a),
+        hl_high: hex(0x585b70),
+    };
+
+    pub const CATPPUCCIN_LATTE: Theme = Theme {
+        dark: false,
+        base: hex(0xe6e9ef),
+        surface: hex(0xeff1f5),
+        overlay: hex(0xdce0e8),
+        // Overlay1, not overlay0. Overlay0 is too faint as small text.
+        muted: hex(0x8c8fa1),
+        subtle: hex(0x6c6f85),
+        text: hex(0x4c4f69),
+        love: hex(0xd20f39),
+        gold: hex(0xdf8e1d),
+        rose: hex(0xdd7878),
+        pine: hex(0x1e66f5),
+        foam: hex(0x179299),
+        iris: hex(0x8839ef),
+        hl_low: hex(0xe3e6ed),
+        hl_med: hex(0xccd0da),
+        hl_high: hex(0xbcc0cc),
+    };
+
+    /// Tokyo Night, the night variant.
+    pub const TOKYO_NIGHT: Theme = Theme {
+        dark: true,
+        base: hex(0x16161e),
+        surface: hex(0x1a1b26),
+        overlay: hex(0x24283b),
+        muted: hex(0x565f89),
+        subtle: hex(0x737aa2),
+        text: hex(0xc0caf5),
+        love: hex(0xf7768e),
+        gold: hex(0xe0af68),
+        rose: hex(0xff9e64),
+        pine: hex(0x7aa2f7),
+        foam: hex(0x7dcfff),
+        iris: hex(0xbb9af7),
+        hl_low: hex(0x1f2335),
+        hl_med: hex(0x3b4261),
+        hl_high: hex(0x545c7e),
+    };
+
+    /// Gruvbox dark, hard contrast.
+    pub const GRUVBOX_DARK: Theme = Theme {
+        dark: true,
+        base: hex(0x1d2021),
+        surface: hex(0x282828),
+        overlay: hex(0x32302f),
+        muted: hex(0x7c6f64),
+        subtle: hex(0xa89984),
+        text: hex(0xebdbb2),
+        love: hex(0xfb4934),
+        gold: hex(0xfabd2f),
+        rose: hex(0xfe8019),
+        pine: hex(0x83a598),
+        foam: hex(0x8ec07c),
+        iris: hex(0xd3869b),
+        hl_low: hex(0x242424),
+        hl_med: hex(0x504945),
+        hl_high: hex(0x665c54),
+    };
+
+    /// Nord. Polar Night for the surfaces, Frost and Aurora for the accents.
+    pub const NORD: Theme = Theme {
+        dark: true,
+        base: hex(0x2e3440),
+        surface: hex(0x3b4252),
+        overlay: hex(0x434c5e),
+        // Brightened nord3. The original is too dark for small text.
+        muted: hex(0x7b88a1),
+        subtle: hex(0xa3abb9),
+        text: hex(0xe5e9f0),
+        love: hex(0xbf616a),
+        gold: hex(0xebcb8b),
+        rose: hex(0xd08770),
+        pine: hex(0x5e81ac),
+        foam: hex(0x88c0d0),
+        iris: hex(0xb48ead),
+        hl_low: hex(0x353b49),
+        hl_med: hex(0x4c566a),
+        hl_high: hex(0x5a657c),
+    };
+
+    pub const DRACULA: Theme = Theme {
+        dark: true,
+        base: hex(0x21222c),
+        surface: hex(0x282a36),
+        overlay: hex(0x343746),
+        muted: hex(0x6272a4),
+        subtle: hex(0xa0a6c4),
+        text: hex(0xf8f8f2),
+        love: hex(0xff5555),
+        gold: hex(0xf1fa8c),
+        rose: hex(0xff79c6),
+        pine: hex(0x50fa7b),
+        foam: hex(0x8be9fd),
+        iris: hex(0xbd93f9),
+        hl_low: hex(0x2a2c38),
+        hl_med: hex(0x44475a),
+        hl_high: hex(0x565a70),
     };
 
     /// Color for a usage level from 0 to 1. It turns gold, then love, as the load rises.
@@ -234,42 +402,55 @@ impl Theme {
     }
 }
 
-/// Reads the desktop theme. A Rosé Pine GTK theme gives its own variant.
-/// Any other theme only tells dark from light. `None` means the desktop does not say.
-pub fn detect_system() -> Option<Variant> {
+/// Reads the desktop theme. A known GTK theme (Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord,
+/// Dracula) gives its own palette. Any other theme only tells dark from light. `None` means the desktop does not say.
+pub fn detect_system() -> Option<Palette> {
     // GTK settings exist only on Linux desktops. Elsewhere egui asks the OS for dark or light.
     if !cfg!(target_os = "linux") {
         return None;
     }
     let gtk = gsettings("gtk-theme").or_else(gtk_settings_ini);
-    if let Some(v) = gtk.as_deref().and_then(rose_pine_variant) {
-        return Some(v);
+    if let Some(p) = gtk.as_deref().and_then(palette_from_gtk) {
+        return Some(p);
     }
     match gsettings("color-scheme").as_deref() {
-        Some("prefer-dark") => return Some(Variant::Main),
-        Some("prefer-light") => return Some(Variant::Dawn),
+        Some("prefer-dark") => return Some(Palette::RosePine),
+        Some("prefer-light") => return Some(Palette::RosePineDawn),
         _ => {}
     }
-    let name = gtk?.to_lowercase();
-    if name.ends_with("-dark") || name.contains("dark") {
-        Some(Variant::Main)
+    gtk?.to_lowercase().contains("dark").then_some(Palette::RosePine)
+}
+
+fn palette_from_gtk(gtk_theme: &str) -> Option<Palette> {
+    let n = gtk_theme.to_lowercase().replace(['_', ' ', 'é'], "-").replace("rosepine", "rose-pine");
+    let light = n.contains("light") || n.contains("latte") || n.contains("dawn") || n.contains("day");
+    if n.contains("rose-pine") {
+        return Some(if n.contains("moon") {
+            Palette::RosePineMoon
+        } else if light {
+            Palette::RosePineDawn
+        } else {
+            Palette::RosePine
+        });
+    }
+    if n.contains("catppuccin") {
+        return Some(if light { Palette::CatppuccinLatte } else { Palette::CatppuccinMocha });
+    }
+    // The other families have no light palette here, so their light themes fall back to dark or light.
+    if light {
+        return None;
+    }
+    if n.contains("tokyo") {
+        Some(Palette::TokyoNight)
+    } else if n.contains("gruvbox") {
+        Some(Palette::GruvboxDark)
+    } else if n.contains("nord") {
+        Some(Palette::Nord)
+    } else if n.contains("dracula") {
+        Some(Palette::Dracula)
     } else {
         None
     }
-}
-
-fn rose_pine_variant(gtk_theme: &str) -> Option<Variant> {
-    let n = gtk_theme.to_lowercase().replace(['_', ' ', 'é'], "-").replace("rosepine", "rose-pine");
-    if !n.contains("rose-pine") {
-        return None;
-    }
-    Some(if n.contains("moon") {
-        Variant::Moon
-    } else if n.contains("dawn") {
-        Variant::Dawn
-    } else {
-        Variant::Main
-    })
 }
 
 fn gsettings(key: &str) -> Option<String> {
@@ -320,17 +501,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rose_pine_gtk_names_map_to_variants() {
-        assert_eq!(rose_pine_variant("rose-pine-gtk"), Some(Variant::Main));
-        assert_eq!(rose_pine_variant("rose-pine-moon-gtk"), Some(Variant::Moon));
-        assert_eq!(rose_pine_variant("RosePine-Dawn"), Some(Variant::Dawn));
-        assert_eq!(rose_pine_variant("Adwaita-dark"), None);
+    fn gtk_theme_names_map_to_palettes() {
+        assert_eq!(palette_from_gtk("rose-pine-gtk"), Some(Palette::RosePine));
+        assert_eq!(palette_from_gtk("rose-pine-moon-gtk"), Some(Palette::RosePineMoon));
+        assert_eq!(palette_from_gtk("RosePine-Dawn"), Some(Palette::RosePineDawn));
+        assert_eq!(palette_from_gtk("catppuccin-mocha-lavender-standard+default"), Some(Palette::CatppuccinMocha));
+        assert_eq!(palette_from_gtk("Catppuccin-Latte-Standard-Blue-Light"), Some(Palette::CatppuccinLatte));
+        assert_eq!(palette_from_gtk("Tokyonight-Dark"), Some(Palette::TokyoNight));
+        assert_eq!(palette_from_gtk("Gruvbox-Dark-BL"), Some(Palette::GruvboxDark));
+        assert_eq!(palette_from_gtk("Nordic"), Some(Palette::Nord));
+        assert_eq!(palette_from_gtk("Dracula"), Some(Palette::Dracula));
+        assert_eq!(palette_from_gtk("Gruvbox-Light"), None);
+        assert_eq!(palette_from_gtk("Adwaita-dark"), None);
     }
 
     #[test]
-    fn choice_keys_round_trip() {
-        for c in [Choice::System, Choice::Fixed(Variant::Main), Choice::Fixed(Variant::Moon), Choice::Fixed(Variant::Dawn)] {
-            assert_eq!(Choice::from_key(c.key()), Some(c));
+    fn choice_keys_round_trip_and_old_keys_load() {
+        assert_eq!(Choice::from_key("system"), Some(Choice::System));
+        for p in Palette::ALL {
+            assert_eq!(Choice::from_key(Choice::Fixed(p).key()), Some(Choice::Fixed(p)));
+        }
+        assert_eq!(Choice::from_key("moon"), Some(Choice::Fixed(Palette::RosePineMoon)));
+        assert_eq!(Choice::from_key("neon"), None);
+    }
+
+    #[test]
+    fn every_palette_is_readable() {
+        for p in Palette::ALL {
+            let t = p.theme();
+            assert!(contrast(t.text, t.surface) >= 4.5, "{} text", p.label());
+            assert!(contrast(t.muted, t.surface) >= 2.5, "{} muted", p.label());
+            assert_eq!(t.dark, luminance(t.base) < 0.2, "{} dark flag", p.label());
         }
     }
 }

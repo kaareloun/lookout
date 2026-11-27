@@ -10,12 +10,13 @@ mod views;
 
 use eframe::egui;
 
-const USAGE: &str = "usage: lookout [--theme system|main|moon|dawn] [--demo]
+const USAGE: &str = "usage: lookout [--theme <name>] [--demo]
 
-  --theme   Color theme. system follows the desktop. Default: the last choice, else system.
+  --theme   system (default), rose-pine, rose-pine-moon, rose-pine-dawn, catppuccin-mocha,
+            catppuccin-latte, tokyo-night, gruvbox-dark, nord or dracula
   --demo    Shows made-up processes instead of this machine's, for screenshots.
 
-Keys: / filter, arrows select, Del terminate, Shift+Del kill, T tree, Space pause, Alt+1/2 screens.";
+Keys: / filter, arrows select, Del terminate, Shift+Del kill, Tab list or tree, Space pause.";
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();

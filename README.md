@@ -1,17 +1,18 @@
 # Lookout
 
 A fast, good-looking system monitor for Linux and macOS. It does what htop does, in a window:
-CPU, memory, swap and load at a glance, and a process list you can filter, sort, view as a tree,
-and stop.
+CPU per core, memory, swap and load at a glance, and a process list you can filter, sort, view as a
+tree, and stop. All on one screen.
 
 ![Lookout process list](site/public/screenshots/processes.png)
 
-- **Processes**: sort by any column, filter by name, command, user or PID, switch to a tree view,
-  and show only your own processes or everybody else's.
+- **Processes**: sort by any column, filter by name, command, user or PID, and press Tab for the
+  tree view.
 - **Stop a process**: Terminate (SIGTERM) or Kill (SIGKILL), with a confirm step.
-- **Resources**: three minutes of CPU, memory, swap and load history, and a tile per core.
-- **Rosé Pine**: main, moon and dawn. *System* follows your desktop: a Rosé Pine GTK theme
-  picks its own variant, else dark or light from the desktop.
+- **At a glance**: a bar per CPU core, and three minutes of CPU, memory, swap and load history.
+- **Themes**: Rosé Pine (main, moon, dawn), Catppuccin Mocha and Latte, Tokyo Night,
+  Gruvbox Dark, Nord and Dracula. *System*, the default, follows your desktop: a GTK theme from
+  one of these families picks its palette, any other theme picks dark or light.
 - **Light on the machine**: written in Rust, samples every 1.5 s and only redraws when
   something changes.
 
@@ -49,19 +50,17 @@ Then run `lookout`, or open it from your app launcher.
 | `↑` `↓` `PgUp` `PgDn`     | Select a process                        |
 | `Del` or `F9`             | Terminate the selected process          |
 | `Shift Del`               | Kill the selected process               |
-| `T` or `F5`               | List or tree                            |
-| `K`                       | Show kernel threads (Linux)             |
+| `Tab` or `F5`             | List or tree                            |
 | `Space`                   | Pause                                   |
-| `Alt 1`, `Alt 2`          | Processes, Resources                    |
 | `Esc`                     | Clear the filter, then the selection    |
 
-On a Mac, `Backspace` works for `Del`, and `Opt` for `Alt`.
+On a Mac, `Backspace` works for `Del`.
 
 ## Screens
 
-![Tree view in Rosé Pine Moon](site/public/screenshots/tree.png)
+![Tree view in Catppuccin Latte](site/public/screenshots/tree.png)
 
-![Resources in Rosé Pine Dawn](site/public/screenshots/resources.png)
+![The theme menu](site/public/screenshots/themes.png)
 
 ## Develop
 

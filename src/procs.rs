@@ -50,30 +50,11 @@ impl SortKey {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UidFilter {
-    Any,
-    Only(u32),
-    Not(u32),
-}
-
-impl UidFilter {
-    pub fn allows(self, uid: u32) -> bool {
-        match self {
-            UidFilter::Any => true,
-            UidFilter::Only(u) => uid == u,
-            UidFilter::Not(u) => uid != u,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
     pub sort: SortKey,
     pub desc: bool,
     pub tree: bool,
-    pub kernel: bool,
-    pub uids: UidFilter,
     pub filter: String,
 }
 
@@ -111,7 +92,8 @@ pub fn rows(procs: &[Proc], view: &View) -> Vec<Row> {
     let mut visible: Vec<usize> = (0..procs.len())
         .filter(|&i| {
             let p = &procs[i];
-            (view.kernel || !p.kernel) && view.uids.allows(p.uid) && matches(p, &needle)
+            // Kernel threads stay hidden, like htop's default. They have no command and cannot be stopped from here.
+            !p.kernel && matches(p, &needle)
         })
         .collect();
     let cmp = |a: &usize, b: &usize| {
@@ -175,7 +157,7 @@ mod tests {
     }
 
     fn view() -> View {
-        View { sort: SortKey::Cpu, desc: true, tree: false, kernel: true, uids: UidFilter::Any, filter: String::new() }
+        View { sort: SortKey::Cpu, desc: true, tree: false, filter: String::new() }
     }
 
     #[test]
@@ -226,12 +208,10 @@ mod tests {
     }
 
     #[test]
-    fn kernel_threads_hide_when_off() {
+    fn kernel_threads_are_hidden() {
         let mut k = p(2, None, "kworker", 0.0);
         k.kernel = true;
         let procs = vec![p(1, None, "init", 0.0), k];
-        let mut v = view();
-        v.kernel = false;
-        assert_eq!(rows(&procs, &v).len(), 1);
+        assert_eq!(rows(&procs, &view()).len(), 1);
     }
 }

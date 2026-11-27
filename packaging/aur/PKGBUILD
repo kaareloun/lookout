@@ -38,6 +38,8 @@ package() {
     install -Dm644 "assets/icons/lookout-$s.png" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/lookout.png"
   done
   install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/lookout.svg"
+  # Some launchers look in pixmaps only.
+  install -Dm644 assets/icons/lookout-256.png "$pkgdir/usr/share/pixmaps/lookout.png"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

@@ -10,10 +10,9 @@ use crate::app::{App, SEARCH_ID, frac};
 use crate::format;
 use crate::procs::SortKey;
 use crate::sampler::Proc;
-use crate::settings::Owner;
 use crate::signal::Sig;
 use crate::theme::parts::{self, Btn, Icon};
-use crate::theme::{Theme, W, font, motion};
+use crate::theme::{Theme, W, font};
 
 pub const ROW_H: f32 = 30.0;
 const HEAD_H: f32 = 38.0;
@@ -66,7 +65,7 @@ enum Act {
 pub fn show(ui: &mut Ui, t: &Theme, app: &mut App) {
     topbar(ui, t, app);
     ui.add_space(16.0);
-    stat_cards(ui, t, app);
+    cards(ui, t, app);
     ui.add_space(8.0);
     toolbar(ui, t, app);
     ui.add_space(6.0);
@@ -74,15 +73,29 @@ pub fn show(ui: &mut Ui, t: &Theme, app: &mut App) {
 }
 
 fn topbar(ui: &mut Ui, t: &Theme, app: &mut App) {
-    let sub = match &app.snap {
-        Some(s) => format!("{} · up {}", app.host, format::uptime(s.uptime)),
-        None => app.host.clone(),
-    };
+    let mut sub = Vec::new();
+    for part in [app.os.clone(), short_cpu(&app.cpu_brand)] {
+        if !part.is_empty() {
+            sub.push(part);
+        }
+    }
+    if let Some(s) = &app.snap {
+        sub.push(format!("up {}", format::uptime(s.uptime)));
+    }
+    let sub = sub.join(" · ");
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 40.0), Layout::left_to_right(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        title(ui, t, "Processes", &sub);
+        let (mark, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+        parts::brand(ui.painter(), t, mark);
+        ui.add_space(12.0);
+        title(ui, t, &app.host, &sub);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
+            let theme = parts::icon_button(ui, t, Icon::Palette, app.theme_menu).on_hover_text("Theme");
+            app.theme_button = theme.rect;
+            if theme.clicked() {
+                app.theme_menu = !app.theme_menu;
+            }
             let ic = if app.paused { Icon::Play } else { Icon::Pause };
             let tip = if app.paused { "Resume (Space)" } else { "Pause (Space)" };
             if parts::icon_button(ui, t, ic, app.paused).on_hover_text(tip).clicked() {
@@ -91,6 +104,12 @@ fn topbar(ui: &mut Ui, t: &Theme, app: &mut App) {
             live_status(ui, t, app.paused);
         });
     });
+}
+
+/// "AMD Ryzen 7 7840U w/ Radeon 780M Graphics" becomes "AMD Ryzen 7 7840U".
+fn short_cpu(brand: &str) -> String {
+    let cut = [" w/ ", " with ", " CPU @", " @ "].iter().filter_map(|m| brand.find(m)).min().unwrap_or(brand.len());
+    brand[..cut].replace("(R)", "").replace("(TM)", "").replace("  ", " ").trim().to_string()
 }
 
 pub fn live_status(ui: &mut Ui, t: &Theme, paused: bool) {
@@ -102,34 +121,32 @@ pub fn live_status(ui: &mut Ui, t: &Theme, paused: bool) {
     p.circle_filled(pos2(r.min.x - 11.5, r.center().y), 3.5, dot);
 }
 
-fn stat_cards(ui: &mut Ui, t: &Theme, app: &App) {
+/// CPU takes two parts of the row, memory, swap and load one part each.
+fn cards(ui: &mut Ui, t: &Theme, app: &App) {
     let w = ui.available_width();
     let gap = 12.0;
-    let cw = (w - 3.0 * gap) / 4.0;
-    let (row, _) = ui.allocate_exact_size(vec2(w, 100.0), Sense::hover());
+    let unit = (w - 3.0 * gap) / 5.0;
+    let (row, _) = ui.allocate_exact_size(vec2(w, card::HEIGHT), Sense::hover());
+    let rects = [
+        Rect::from_min_size(row.min, vec2(2.0 * unit, row.height())),
+        Rect::from_min_size(row.min + vec2(2.0 * unit + gap, 0.0), vec2(unit, row.height())),
+        Rect::from_min_size(row.min + vec2(3.0 * unit + 2.0 * gap, 0.0), vec2(unit, row.height())),
+        Rect::from_min_size(row.min + vec2(4.0 * unit + 3.0 * gap, 0.0), vec2(unit, row.height())),
+    ];
     let Some(s) = &app.snap else {
-        for i in 0..4 {
-            let r = Rect::from_min_size(row.min + vec2(i as f32 * (cw + gap), 0.0), vec2(cw, row.height()));
+        for r in rects {
             ui.painter().rect_filled(r, CornerRadius::same(10), t.surface);
         }
         return;
     };
     let h = &app.hist;
-    let cores = s.cores.len().max(1);
+    let cores = s.cores.len().max(1) as f32;
     let mem = frac(s.mem_used, s.mem_total);
     let swap = frac(s.swap_used, s.swap_total);
-    let load_max = h.load.iter().copied().fold(cores as f32 * 0.5, f32::max);
-    let cards = [
-        card::Stat {
-            head: "CPU",
-            corner: format!("{cores} cores"),
-            value: format!("{:.0}%", s.cpu_total),
-            value_color: t.load(s.cpu_total / 100.0),
-            sub: format!("{:.2} GHz", s.freq_mhz as f32 / 1000.0),
-            series: &h.cpu,
-            max: 100.0,
-            color: t.iris,
-        },
+    let load_max = h.load.iter().copied().fold(cores * 0.5, f32::max);
+    let busy = s.load[0] as f32 / cores;
+    card::cpu(ui, t, rects[0], s, &h.cpu);
+    let stats = [
         card::Stat {
             head: "Memory",
             corner: format!("{:.0}%", mem * 100.0),
@@ -151,99 +168,52 @@ fn stat_cards(ui: &mut Ui, t: &Theme, app: &App) {
             color: t.gold,
         },
         card::Stat {
-            head: "Load",
-            corner: format!("{} tasks", s.procs.len()),
+            head: "Load average",
+            corner: format!("{:.0}% busy", busy * 100.0),
             value: format!("{:.2}", s.load[0]),
-            value_color: t.load(s.load[0] as f32 / cores as f32),
+            value_color: t.load(busy),
             sub: format!("5 min {:.2} · 15 min {:.2}", s.load[1], s.load[2]),
             series: &h.load,
             max: load_max,
             color: t.rose,
         },
     ];
-    for (i, c) in cards.iter().enumerate() {
-        let r = Rect::from_min_size(row.min + vec2(i as f32 * (cw + gap), 0.0), vec2(cw, row.height()));
-        card::stat(ui.painter(), t, r, c);
+    for (r, stat) in rects[1..].iter().zip(&stats) {
+        card::stat(ui.painter(), t, *r, stat);
     }
+    let n = s.cores.len();
+    ui.interact(rects[3], Id::unique("load-card"), Sense::hover()).on_hover_text(format!(
+        "Processes that run or wait for a CPU, on average over the last minute.\n\
+         With {n} cores, {n} means every core is busy. More than {n} means processes wait in a queue."
+    ));
 }
 
 fn toolbar(ui: &mut Ui, t: &Theme, app: &mut App) {
-    let counts = owner_counts(app);
     let mut search_rect = Rect::NOTHING;
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 48.0), Layout::left_to_right(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = 20.0;
+        ui.spacing_mut().item_spacing.x = 10.0;
         let on = usize::from(app.settings.tree);
-        let picked = parts::segmented(ui, t, "view-mode", &["List", "Tree"], on);
-        if let Some(i) = picked {
+        if let Some(i) = parts::segmented(ui, t, "view-mode", &["List", "Tree"], on) {
             app.change(|s| s.tree = i == 1);
         }
-        let (r, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
-        ui.painter().rect_filled(r, CornerRadius::ZERO, t.hl_med);
-        let mut line = None;
-        for (owner, name, color, n) in [
-            (Owner::All, "All", None, counts[0]),
-            (Owner::Mine, "Mine", Some(t.iris), counts[1]),
-            (Owner::System, "Others", Some(t.gold), counts[2]),
-        ] {
-            let active = app.settings.owner == owner;
-            let (clicked, rect) = tab(ui, t, name, color, n, active);
-            if clicked {
-                app.change(|s| s.owner = owner);
-            }
-            if active {
-                line = Some(rect);
-            }
-        }
-        if let Some(r) = line {
-            let ctx = ui.ctx().clone();
-            let x = motion::value(&ctx, Id::unique("tab-line-x"), r.min.x);
-            let w = motion::value(&ctx, Id::unique("tab-line-w"), r.width());
-            let l = Rect::from_min_max(pos2(x, r.max.y - 4.0), pos2(x + w, r.max.y - 2.0));
-            ui.painter().rect_filled(l, CornerRadius::same(1), t.iris);
-        }
+        let p = ui.painter().clone();
+        let ks = parts::kbd_size(&p, "Tab");
+        let (r, _) = ui.allocate_exact_size(ks, Sense::hover());
+        parts::kbd(&p, t, r.left_center(), "Tab");
+        ui.add_space(10.0);
+        let count = app.table.rows.len();
+        let label = if app.filter.trim().is_empty() {
+            format!("{count} processes")
+        } else {
+            format!("{count} match")
+        };
+        ui.label(egui::RichText::new(label).font(font(W::Medium, 12.0)).color(t.muted));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            if cfg!(target_os = "linux") && parts::toggle(ui, t, "Kernel threads", "K", app.settings.kernel) {
-                app.change(|s| s.kernel = !s.kernel);
-            }
-            let (r, _) = ui.allocate_exact_size(vec2(300.0, 32.0), Sense::hover());
+            let (r, _) = ui.allocate_exact_size(vec2(320.0, 32.0), Sense::hover());
             search_rect = r;
         });
     });
     search(ui, t, app, search_rect);
-}
-
-/// Visible process counts for All, Mine and Others, with the kernel filter applied.
-fn owner_counts(app: &App) -> [usize; 3] {
-    let Some(s) = &app.snap else { return [0; 3] };
-    let mut c = [0; 3];
-    for p in s.procs.iter().filter(|p| app.settings.kernel || !p.kernel) {
-        c[0] += 1;
-        c[if p.uid == app.me { 1 } else { 2 }] += 1;
-    }
-    c
-}
-
-fn tab(ui: &mut Ui, t: &Theme, name: &str, color: Option<Color32>, count: usize, on: bool) -> (bool, Rect) {
-    let p = ui.painter().clone();
-    let count = count.to_string();
-    let ns = parts::text_size(&p, name, W::SemiBold, 13.0);
-    let cs = parts::text_size(&p, &count, W::MonoMedium, 11.0);
-    let sq = if color.is_some() { 18.0 } else { 0.0 };
-    let (rect, resp) = ui.allocate_exact_size(vec2(4.0 + sq + ns.x + 8.0 + cs.x + 4.0, 48.0), Sense::click());
-    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-    let mid = rect.center().y;
-    let mut x = rect.min.x + 4.0;
-    if let Some(c) = color {
-        p.rect_filled(Rect::from_center_size(pos2(x + 5.0, mid), vec2(10.0, 10.0)), CornerRadius::same(3), c);
-        x += sq;
-    }
-    let lit = motion::toggle(ui.ctx(), resp.id.with("lit"), on || resp.hovered());
-    let active = motion::toggle(ui.ctx(), resp.id.with("on"), on);
-    let r = parts::text(&p, pos2(x, mid), Align2::LEFT_CENTER, name, W::SemiBold, 13.0, t.subtle.lerp_to_gamma(t.text, lit));
-    let cc = t.muted.lerp_to_gamma(t.iris, active);
-    parts::text(&p, pos2(r.max.x + 8.0, mid + 0.5), Align2::LEFT_CENTER, &count, W::MonoMedium, 11.0, cc);
-    (resp.clicked() && !on, rect)
 }
 
 fn search(ui: &mut Ui, t: &Theme, app: &mut App, rect: Rect) {
@@ -504,7 +474,7 @@ pub fn action_bar(ctx: &egui::Context, t: &Theme, app: &mut App) {
     let mut act = None;
     egui::Area::new(Id::unique("action-bar"))
         .order(Order::Foreground)
-        .anchor(Align2::CENTER_BOTTOM, vec2(36.0, -24.0))
+        .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -24.0))
         .show(ctx, |ui| {
             parts::float_frame(t).inner_margin(Margin { left: 16, right: 8, top: 8, bottom: 8 }).show(ui, |ui| {
                 ui.horizontal(|ui| {

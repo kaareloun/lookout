@@ -1,6 +1,5 @@
 pub mod card;
 pub mod processes;
-pub mod resources;
 
 use eframe::egui::{Align2, Sense, Ui, pos2, vec2};
 

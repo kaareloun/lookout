@@ -3,40 +3,17 @@ use std::path::PathBuf;
 use crate::procs::SortKey;
 use crate::theme::Choice;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Owner {
-    All,
-    Mine,
-    System,
-}
-
-impl Owner {
-    fn key(self) -> &'static str {
-        match self {
-            Owner::All => "all",
-            Owner::Mine => "mine",
-            Owner::System => "system",
-        }
-    }
-
-    fn from_key(s: &str) -> Option<Owner> {
-        [Owner::All, Owner::Mine, Owner::System].into_iter().find(|o| o.key() == s)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub theme: Choice,
     pub sort: SortKey,
     pub desc: bool,
     pub tree: bool,
-    pub kernel: bool,
-    pub owner: Owner,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: Choice::System, sort: SortKey::Cpu, desc: true, tree: false, kernel: false, owner: Owner::All }
+        Settings { theme: Choice::System, sort: SortKey::Cpu, desc: true, tree: false }
     }
 }
 
@@ -50,6 +27,7 @@ impl Settings {
         Settings::parse(&text)
     }
 
+    /// Unknown keys are skipped, so settings files from older versions still load.
     fn parse(text: &str) -> Settings {
         let mut s = Settings::default();
         for line in text.lines() {
@@ -60,8 +38,6 @@ impl Settings {
                 "sort" => s.sort = SortKey::from_key(v).unwrap_or(s.sort),
                 "desc" => s.desc = v == "true",
                 "tree" => s.tree = v == "true",
-                "kernel" => s.kernel = v == "true",
-                "owner" => s.owner = Owner::from_key(v).unwrap_or(s.owner),
                 _ => {}
             }
         }
@@ -69,15 +45,7 @@ impl Settings {
     }
 
     fn serialize(&self) -> String {
-        format!(
-            "theme={}\nsort={}\ndesc={}\ntree={}\nkernel={}\nowner={}\n",
-            self.theme.key(),
-            self.sort.key(),
-            self.desc,
-            self.tree,
-            self.kernel,
-            self.owner.key()
-        )
+        format!("theme={}\nsort={}\ndesc={}\ntree={}\n", self.theme.key(), self.sort.key(), self.desc, self.tree)
     }
 
     pub fn save(&self) {
@@ -97,23 +65,19 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::Variant;
+    use crate::theme::Palette;
 
     #[test]
     fn settings_round_trip() {
-        let s = Settings {
-            theme: Choice::Fixed(Variant::Moon),
-            sort: SortKey::Mem,
-            desc: false,
-            tree: true,
-            kernel: true,
-            owner: Owner::Mine,
-        };
+        let s = Settings { theme: Choice::Fixed(Palette::Nord), sort: SortKey::Mem, desc: false, tree: true };
         assert_eq!(Settings::parse(&s.serialize()), s);
     }
 
     #[test]
-    fn bad_lines_keep_defaults() {
-        assert_eq!(Settings::parse("theme=neon\nnonsense\nsort=cpu"), Settings::default());
+    fn old_and_bad_lines_are_skipped() {
+        let s = Settings::parse("theme=moon\nkernel=true\nowner=mine\nnonsense\nsort=cpu");
+        assert_eq!(s.theme, Choice::Fixed(Palette::RosePineMoon));
+        assert_eq!(s.sort, SortKey::Cpu);
+        assert_eq!(Settings::parse("theme=neon"), Settings::default());
     }
 }

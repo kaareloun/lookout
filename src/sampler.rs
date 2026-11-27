@@ -10,7 +10,7 @@ use sysinfo::{
     UpdateKind, Users,
 };
 
-use crate::theme::{self, Variant};
+use crate::theme::{self, Palette};
 
 pub const INTERVAL: Duration = Duration::from_millis(1500);
 /// Theme checks spawn `gsettings`, so they run less often than the samples.
@@ -45,7 +45,7 @@ pub struct Snapshot {
     pub uptime: u64,
     pub procs: Vec<Proc>,
     /// `Some` only on samples that checked the desktop theme.
-    pub system_theme: Option<Option<Variant>>,
+    pub system_theme: Option<Option<Palette>>,
 }
 
 /// `demo` is the uid of the user that owns the made-up "mine" processes. With it the thread sends demo data.

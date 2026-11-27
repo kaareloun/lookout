@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::sampler::{Proc, Snapshot};
 
 pub const HOST: &str = "archlinux";
+pub const OS: &str = "Arch Linux";
 pub const CPU_BRAND: &str = "AMD Ryzen 7 7840U w/ Radeon 780M Graphics";
 const CORES: usize = 16;
 const GIB: u64 = 1024 * 1024 * 1024;

@@ -31,10 +31,10 @@ const KEYS: [string[], string][] = [
   [["↑", "↓"], "Select a process"],
   [["Del"], "Terminate the selected process"],
   [["Shift", "Del"], "Kill it, when it does not listen"],
-  [["T"], "Switch between list and tree"],
+  [["Tab"], "Switch between list and tree"],
   [["Space"], "Pause, so the list holds still"],
-  [["Alt", "1"], "Processes"],
-  [["Alt", "2"], "Resources"],
+  [["Esc"], "Clear the filter, then the selection"],
+  [["Ctrl", "F"], "Filter, the other way"],
 ];
 
 function Home() {
@@ -95,14 +95,14 @@ function Hero() {
           htop, in a <span className="text-iris">window</span>.
         </h1>
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-subtle text-pretty">
-          Lookout shows CPU, memory and load at a glance, and every process in a list you can filter, sort, see as a
-          tree, and stop. Written in Rust. Dressed in Rosé Pine.
+          Lookout shows every core, memory, swap and load at a glance, and every process in a list you can filter,
+          sort, see as a tree, and stop. One screen. Written in Rust.
         </p>
         <div className="mt-10 max-w-2xl">
           <InstallTabs />
         </div>
       </div>
-      <Shot src="/screenshots/processes.png" alt="Lookout's process list in Rosé Pine" className="mt-16" priority />
+      <Shot src="/screenshots/processes.png" alt="Lookout in Rosé Pine: CPU per core, memory, swap, load and the process list" className="mt-16" priority />
     </section>
   );
 }
@@ -185,7 +185,7 @@ const FEATURES = [
   },
   {
     title: "See who started what",
-    body: "The tree view nests every process under its parent. Mine and Others split your processes from the system's.",
+    body: "Press Tab and every process nests under its parent. Press it again for the flat list.",
     color: "text-foam",
     icon: <TreeIcon />,
   },
@@ -224,9 +224,15 @@ function Features() {
 }
 
 const VARIANTS = [
-  { name: "Rosé Pine", note: "Dark", colors: ["#191724", "#c4a7e7", "#9ccfd8", "#eb6f92", "#f6c177"] },
-  { name: "Moon", note: "Dark, softer", colors: ["#232136", "#c4a7e7", "#9ccfd8", "#eb6f92", "#f6c177"] },
-  { name: "Dawn", note: "Light", colors: ["#faf4ed", "#907aa9", "#56949f", "#b4637a", "#ea9d34"] },
+  { name: "Rosé Pine", colors: ["#191724", "#c4a7e7", "#9ccfd8", "#eb6f92"] },
+  { name: "Rosé Pine Moon", colors: ["#232136", "#c4a7e7", "#9ccfd8", "#eb6f92"] },
+  { name: "Rosé Pine Dawn", colors: ["#faf4ed", "#907aa9", "#56949f", "#b4637a"] },
+  { name: "Catppuccin Mocha", colors: ["#181825", "#cba6f7", "#94e2d5", "#f38ba8"] },
+  { name: "Catppuccin Latte", colors: ["#e6e9ef", "#8839ef", "#179299", "#d20f39"] },
+  { name: "Tokyo Night", colors: ["#16161e", "#bb9af7", "#7dcfff", "#f7768e"] },
+  { name: "Gruvbox Dark", colors: ["#1d2021", "#d3869b", "#8ec07c", "#fb4934"] },
+  { name: "Nord", colors: ["#2e3440", "#b48ead", "#88c0d0", "#bf616a"] },
+  { name: "Dracula", colors: ["#21222c", "#bd93f9", "#8be9fd", "#ff5555"] },
 ];
 
 function Themes() {
@@ -234,31 +240,28 @@ function Themes() {
     <section className="mx-auto max-w-6xl px-6 py-24">
       <div className="grid items-end gap-10 lg:grid-cols-2">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">All three Rosé Pines.</h2>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Your theme, picked up.</h2>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-subtle text-pretty">
-            Pick main, moon or dawn, or leave it on System. With a Rosé Pine GTK theme, Lookout picks the same
-            variant. Anywhere else it follows dark or light mode.
+            Leave it on System and Lookout matches your desktop: a Rosé Pine, Catppuccin, Tokyo Night, Gruvbox, Nord
+            or Dracula GTK theme picks the same palette. Anything else gets dark or light. Or pick one yourself.
           </p>
         </div>
         <ul className="flex flex-wrap gap-3 lg:justify-end">
           {VARIANTS.map((v) => (
-            <li key={v.name} className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-hl-med">
+            <li key={v.name} className="flex items-center gap-2.5 rounded-xl bg-surface px-2.5 py-2 ring-1 ring-hl-med">
               <span className="flex h-7 items-center gap-1 rounded-md px-1.5 ring-1 ring-hl-med" style={{ background: v.colors[0] }}>
                 {v.colors.slice(1).map((c) => (
                   <span key={c} className="size-2.5 rounded-full" style={{ background: c }} />
                 ))}
               </span>
-              <span>
-                <span className="block text-sm font-semibold">{v.name}</span>
-                <span className="block text-xs font-medium text-muted">{v.note}</span>
-              </span>
+              <span className="text-sm font-semibold">{v.name}</span>
             </li>
           ))}
         </ul>
       </div>
       <div className="mt-14 grid gap-6 lg:grid-cols-2">
-        <Shot src="/screenshots/tree.png" alt="The tree view in Rosé Pine Moon, with a process selected" />
-        <Shot src="/screenshots/resources.png" alt="CPU, memory, load and per-core history in Rosé Pine Dawn" />
+        <Shot src="/screenshots/tree.png" alt="The tree view in Catppuccin Latte, with a process selected" />
+        <Shot src="/screenshots/themes.png" alt="The theme menu, with System and nine palettes" />
       </div>
     </section>
   );
@@ -279,8 +282,8 @@ function Keys() {
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Keys first.</h2>
           <p className="mt-4 leading-relaxed text-subtle">
-            Everything works with the mouse, and everything works without it. On a Mac, Backspace stands in for Delete
-            and Option for Alt.
+            Everything works with the mouse, and everything works without it. On a Mac, Backspace stands in for
+            Delete.
           </p>
         </div>
         <dl className="grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:col-span-2">

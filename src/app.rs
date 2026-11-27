@@ -5,33 +5,25 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
-    self, Align2, ColorImage, CornerRadius, CursorIcon, Frame, Id, Key, LayerId, Margin, Modifiers, Order, Panel,
-    Rect, Sense, Stroke, StrokeKind, Ui, ViewportCommand, pos2, vec2,
+    self, Align2, ColorImage, CornerRadius, CursorIcon, Event, Frame, Id, Key, Margin, Modifiers, Order, Rect,
+    Sense, Stroke, StrokeKind, Ui, ViewportCommand, pos2, vec2,
 };
 
-use crate::procs::{self, Row, SortKey, UidFilter, View};
+use crate::procs::{self, Row, SortKey, View};
 use crate::sampler::{self, Proc, Snapshot};
-use crate::settings::{Owner, Settings};
+use crate::settings::Settings;
 use crate::signal::{self, Sig};
 use crate::theme::parts::{self, Btn, Icon};
-use crate::theme::{self, Choice, Theme, Variant, W, motion};
+use crate::theme::{self, Choice, Palette, Theme, W};
 use crate::views;
 
-/// Samples kept for the history charts. At 1.5 s per sample this is 3 minutes.
+/// Samples kept for the history lines. At 1.5 s per sample this is 3 minutes.
 pub const HISTORY: usize = 120;
-const RAIL_W: f32 = 72.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Screen {
-    Processes,
-    Resources,
-}
 
 #[derive(Default)]
 pub struct Options {
     pub screenshot: Option<PathBuf>,
     pub theme: Option<Choice>,
-    pub screen: Option<Screen>,
     pub select: Option<String>,
     pub filter: Option<String>,
     pub confirm: bool,
@@ -49,13 +41,6 @@ impl Options {
             match a.as_str() {
                 "--screenshot" => o.screenshot = Some(PathBuf::from(value()?)),
                 "--theme" => o.theme = Some(Choice::from_key(&value()?).ok_or("unknown theme")?),
-                "--screen" => {
-                    o.screen = Some(match value()?.as_str() {
-                        "processes" => Screen::Processes,
-                        "resources" => Screen::Resources,
-                        _ => return Err("unknown screen".into()),
-                    })
-                }
                 "--select" => o.select = Some(value()?),
                 "--filter" => o.filter = Some(value()?),
                 "--confirm" => o.confirm = true,
@@ -75,7 +60,6 @@ pub struct History {
     pub mem: VecDeque<f32>,
     pub swap: VecDeque<f32>,
     pub load: VecDeque<f32>,
-    pub cores: Vec<VecDeque<f32>>,
 }
 
 fn push(q: &mut VecDeque<f32>, v: f32) {
@@ -91,10 +75,6 @@ impl History {
         push(&mut self.mem, frac(s.mem_used, s.mem_total) * 100.0);
         push(&mut self.swap, frac(s.swap_used, s.swap_total) * 100.0);
         push(&mut self.load, s.load[0] as f32);
-        self.cores.resize_with(s.cores.len(), VecDeque::new);
-        for (q, v) in self.cores.iter_mut().zip(&s.cores) {
-            push(q, *v);
-        }
     }
 }
 
@@ -140,19 +120,24 @@ pub struct App {
     rx: Receiver<Snapshot>,
     pub snap: Option<Snapshot>,
     pub hist: History,
-    pub screen: Screen,
     pub settings: Settings,
     pub filter: String,
     pub table: Table,
     pub paused: bool,
     /// Screenshot mode stops taking samples once it has enough, without showing "Paused".
     frozen: bool,
+    /// Our uid. The table shows our own user name brighter than others.
     pub me: u32,
     pub host: String,
+    pub os: String,
     pub cpu_brand: String,
-    system_variant: Option<Variant>,
+    system_palette: Option<Palette>,
     applied: Option<Theme>,
-    theme_menu: bool,
+    pub theme_menu: bool,
+    /// Where the top bar drew the theme button this frame. The menu opens under it.
+    pub theme_button: Rect,
+    /// Tab arrives through `raw_input_hook`, before egui can use it to move the keyboard focus.
+    tab_pressed: bool,
     pub confirm: Option<Confirm>,
     toast: Option<Toast>,
     shot: Option<Shot>,
@@ -164,7 +149,8 @@ pub const SEARCH_ID: &str = "lookout-search";
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, opts: Options) -> App {
         theme::install(&cc.egui_ctx);
-        let mut settings = Settings::load();
+        // Screenshots start from the defaults, so they never show this machine's saved choices.
+        let mut settings = if opts.screenshot.is_some() { Settings::default() } else { Settings::load() };
         if let Some(c) = opts.theme {
             settings.theme = c;
         }
@@ -186,12 +172,16 @@ impl App {
             image: Arc::new(Mutex::new(None)),
             started: Instant::now(),
         });
-        let cpu_brand = if opts.demo { crate::demo::CPU_BRAND.to_string() } else { sysinfo_brand() };
+        let (host, os, cpu_brand) = if opts.demo {
+            (crate::demo::HOST.to_string(), crate::demo::OS.to_string(), crate::demo::CPU_BRAND.to_string())
+        } else {
+            (hostname(), os_name(), sysinfo_brand())
+        };
+        let confirm = opts.confirm.then(|| Confirm { pid: 0, name: String::new(), sig: Sig::Term });
         App {
             rx,
             snap: None,
             hist: History::default(),
-            screen: opts.screen.unwrap_or(Screen::Processes),
             settings,
             filter: opts.filter.unwrap_or_default(),
             table: Table {
@@ -206,49 +196,34 @@ impl App {
             paused: false,
             frozen: false,
             me,
-            host: if opts.demo { crate::demo::HOST.to_string() } else { hostname() },
+            host,
+            os,
             cpu_brand,
-            system_variant: theme::detect_system(),
+            system_palette: theme::detect_system(),
             applied: None,
             theme_menu: opts.theme_menu,
-            confirm: None,
+            theme_button: Rect::NOTHING,
+            tab_pressed: false,
+            confirm,
             toast: None,
             shot,
             select_name: opts.select.or(opts.confirm.then(String::new)),
         }
-        .with_confirm(opts.confirm)
     }
 
-    fn with_confirm(mut self, confirm: bool) -> App {
-        if confirm {
-            self.confirm = Some(Confirm { pid: 0, name: String::new(), sig: Sig::Term });
-        }
-        self
-    }
-
-    pub fn variant(&self, ctx: &egui::Context) -> Variant {
+    pub fn palette(&self, ctx: &egui::Context) -> Palette {
         match self.settings.theme {
-            Choice::Fixed(v) => v,
-            Choice::System => self
-                .system_variant
-                .or_else(|| ctx.system_theme().map(|t| if t == egui::Theme::Dark { Variant::Main } else { Variant::Dawn }))
-                .unwrap_or(Variant::Main),
+            Choice::Fixed(p) => p,
+            Choice::System => self.system_palette.unwrap_or_else(|| fallback(ctx)),
         }
+    }
+
+    pub fn system_palette(&self, ctx: &egui::Context) -> Palette {
+        self.system_palette.unwrap_or_else(|| fallback(ctx))
     }
 
     pub fn view(&self) -> View {
-        View {
-            sort: self.settings.sort,
-            desc: self.settings.desc,
-            tree: self.settings.tree,
-            kernel: self.settings.kernel,
-            uids: match self.settings.owner {
-                Owner::All => UidFilter::Any,
-                Owner::Mine => UidFilter::Only(self.me),
-                Owner::System => UidFilter::Not(self.me),
-            },
-            filter: self.filter.clone(),
-        }
+        View { sort: self.settings.sort, desc: self.settings.desc, tree: self.settings.tree, filter: self.filter.clone() }
     }
 
     pub fn proc(&self, pid: u32) -> Option<&Proc> {
@@ -280,8 +255,8 @@ impl App {
 
     fn take_samples(&mut self) {
         while let Ok(s) = self.rx.try_recv() {
-            if let Some(v) = s.system_theme {
-                self.system_variant = v;
+            if let Some(p) = s.system_theme {
+                self.system_palette = p;
             }
             if let Some(shot) = &mut self.shot {
                 shot.samples += 1;
@@ -317,17 +292,14 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
+        if std::mem::take(&mut self.tab_pressed) && self.confirm.is_none() {
+            self.change(|s| s.tree = !s.tree);
+        }
         if self.confirm.is_some() {
             return;
         }
         let typing = ctx.memory(|m| m.has_focus(Id::unique(SEARCH_ID)));
         let press = |k: Key, m: Modifiers| ctx.input_mut(|i| i.consume_key(m, k));
-        if press(Key::Num1, Modifiers::ALT) {
-            self.screen = Screen::Processes;
-        }
-        if press(Key::Num2, Modifiers::ALT) {
-            self.screen = Screen::Resources;
-        }
         if typing {
             if press(Key::Escape, Modifiers::NONE) {
                 self.filter.clear();
@@ -355,17 +327,11 @@ impl App {
         if press(Key::Space, Modifiers::NONE) {
             self.paused = !self.paused;
         }
-        if self.screen != Screen::Processes {
-            return;
-        }
         if press(Key::Slash, Modifiers::NONE) || press(Key::F, Modifiers::COMMAND) {
             self.table.focus_search = true;
         }
-        if press(Key::T, Modifiers::NONE) || press(Key::F5, Modifiers::NONE) {
+        if press(Key::F5, Modifiers::NONE) {
             self.change(|s| s.tree = !s.tree);
-        }
-        if cfg!(target_os = "linux") && press(Key::K, Modifiers::NONE) {
-            self.change(|s| s.kernel = !s.kernel);
         }
         // Mac keyboards have no Delete key, so Backspace works too.
         if press(Key::Delete, Modifiers::SHIFT) || press(Key::Backspace, Modifiers::SHIFT) {
@@ -417,104 +383,40 @@ impl App {
         self.toast = Some(Toast { ok: true, title: "Copied".into(), detail: what.to_string(), at: Instant::now() });
     }
 
-    fn rail(&mut self, ui: &mut Ui, t: &Theme) {
-        let rect = ui.max_rect();
-        let p = ui.painter().clone();
-        p.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0, t.hl_low));
-        let cx = rect.center().x;
-        let mark = Rect::from_min_size(pos2(cx - 14.0, rect.top() + 18.0), vec2(28.0, 28.0));
-        parts::brand(&p, t, mark);
-        let line_y = mark.bottom() + 12.5;
-        p.hline(cx - 14.0..=cx + 14.0, line_y, Stroke::new(1.0, t.hl_med));
-
-        let mut y = line_y + 16.0;
-        let mut marker = None;
-        for (screen, ic, name, key, accent) in [
-            (Screen::Processes, Icon::List, "Processes", parts::key_hint("Alt 1"), t.iris),
-            (Screen::Resources, Icon::Gauge, "Resources", parts::key_hint("Alt 2"), t.foam),
-        ] {
-            let tile = Rect::from_min_size(pos2(cx - 22.0, y), vec2(44.0, 44.0));
-            let resp = ui
-                .interact(tile, Id::unique(("rail", name)), Sense::click())
-                .on_hover_cursor(CursorIcon::PointingHand);
-            let on = self.screen == screen;
-            let hover = motion::toggle(ui.ctx(), Id::unique(("rail-hover", name)), resp.hovered());
-            let lit = motion::toggle(ui.ctx(), Id::unique(("rail-on", name)), on);
-            let alpha = motion::lerp(motion::lerp(0.08, 0.13, hover), 0.18, lit);
-            p.rect(tile, CornerRadius::same(12), Theme::tint(accent, alpha), Stroke::new(1.5, accent.gamma_multiply(lit)), StrokeKind::Inside);
-            parts::icon(&p, tile.center(), ic, 20.0, accent);
-            let kc = if on { t.subtle } else { t.muted };
-            let r = parts::text(&p, pos2(cx, tile.bottom() + 6.0), Align2::CENTER_TOP, &key, W::MonoMedium, 9.0, kc);
-            if on {
-                marker = Some((tile.top() + 10.0, accent));
-            }
-            if resp.clicked() {
-                self.screen = screen;
-            }
-            if resp.hovered() {
-                tip(ui, t, pos2(rect.right() - 6.0, tile.top() + 8.0), name, &key);
-            }
-            y = r.bottom() + 16.0;
+    fn theme_popup(&mut self, ctx: &egui::Context, t: &Theme) {
+        let anchor = self.theme_button;
+        if anchor == Rect::NOTHING {
+            return;
         }
-        if let Some((top, accent)) = marker {
-            let top = motion::value(ui.ctx(), Id::unique("rail-marker"), top);
-            p.rect_filled(Rect::from_min_size(pos2(rect.left(), top), vec2(3.0, 24.0)), CornerRadius::same(2), accent);
-        }
-
-        let tile = Rect::from_min_size(pos2(cx - 22.0, rect.bottom() - 18.0 - 44.0), vec2(44.0, 44.0));
-        let resp = ui.interact(tile, Id::unique("rail-theme"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        if self.theme_menu {
-            p.rect(tile, CornerRadius::same(12), Theme::tint(t.iris, 0.18), Stroke::new(1.5, t.iris), StrokeKind::Inside);
-        } else {
-            if resp.hovered() {
-                p.rect_filled(tile, CornerRadius::same(12), t.hl_low);
-            }
-            parts::dashed_rect(&p, tile, 12.0, Stroke::new(1.0, t.hl_med), 3.0, 3.0);
-        }
-        let ic = if self.theme_menu { t.iris } else if resp.hovered() { t.text } else { t.subtle };
-        parts::icon(&p, tile.center(), Icon::Palette, 17.0, ic);
-        if resp.hovered() && !self.theme_menu {
-            tip(ui, t, pos2(rect.right() - 6.0, tile.top() + 8.0), "Theme", "");
-        }
-        if resp.clicked() {
-            self.theme_menu = !self.theme_menu;
-        }
-        if self.theme_menu {
-            self.theme_popup(ui.ctx(), t, pos2(rect.right() + 8.0, tile.bottom()));
-        }
-    }
-
-    fn theme_popup(&mut self, ctx: &egui::Context, t: &Theme, bottom_left: egui::Pos2) {
-        let detected = self.system_variant;
+        let system = self.system_palette(ctx);
+        let detected = self.system_palette.is_some();
         let current = self.settings.theme;
         let mut pick = None;
         let area = egui::Area::new(Id::unique("theme-menu"))
             .order(Order::Foreground)
-            .pivot(Align2::LEFT_BOTTOM)
-            .fixed_pos(bottom_left)
+            .pivot(Align2::RIGHT_TOP)
+            .fixed_pos(pos2(anchor.right(), anchor.bottom() + 8.0))
             .show(ctx, |ui| {
                 parts::float_frame(t).inner_margin(Margin::same(6)).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     let p = ui.painter().clone();
-                    let (head, _) = ui.allocate_exact_size(vec2(260.0, 30.0), Sense::hover());
+                    let (head, _) = ui.allocate_exact_size(vec2(300.0, 30.0), Sense::hover());
                     parts::text(&p, head.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, "Theme", W::SemiBold, 13.0, t.text);
-                    let system_note = match detected {
-                        Some(v) => format!("{} from desktop", short(v)),
-                        None => "Dark or light from desktop".into(),
+                    let note = if detected {
+                        format!("{}, from GTK", system.label())
+                    } else {
+                        format!("{} for {} mode", system.label(), if system.theme().dark { "dark" } else { "light" })
                     };
-                    let rows: [(Choice, &str, String); 4] = [
-                        (Choice::System, "System", system_note),
-                        (Choice::Fixed(Variant::Main), Variant::Main.label(), "Dark".into()),
-                        (Choice::Fixed(Variant::Moon), Variant::Moon.label(), "Dark, softer".into()),
-                        (Choice::Fixed(Variant::Dawn), Variant::Dawn.label(), "Light".into()),
-                    ];
-                    for (choice, label, note) in rows {
-                        let swatch = match choice {
-                            Choice::System => detected.unwrap_or(Variant::Main).theme(),
-                            Choice::Fixed(v) => v.theme(),
-                        };
-                        if theme_row(ui, t, &swatch, label, &note, choice == current).clicked() {
-                            pick = Some(choice);
+                    if theme_row(ui, t, &system.theme(), "System", &note, current == Choice::System).clicked() {
+                        pick = Some(Choice::System);
+                    }
+                    let (sep, _) = ui.allocate_exact_size(vec2(300.0, 9.0), Sense::hover());
+                    p.hline(sep.x_range().shrink(8.0), sep.center().y, Stroke::new(1.0, t.hl_med));
+                    for palette in Palette::ALL {
+                        let note = if palette.theme().dark { "Dark" } else { "Light" };
+                        let on = current == Choice::Fixed(palette);
+                        if theme_row(ui, t, &palette.theme(), palette.label(), note, on).clicked() {
+                            pick = Some(Choice::Fixed(palette));
                         }
                     }
                 });
@@ -522,11 +424,11 @@ impl App {
         if let Some(c) = pick {
             self.change(|s| s.theme = c);
         }
-        // A click outside the menu and its rail tile closes it.
+        // A click outside the menu and its button closes it.
         let clicked_outside = ctx.input(|i| i.pointer.any_click())
-            && ctx.input(|i| i.pointer.interact_pos()).is_some_and(|pos| {
-                !area.response.rect.contains(pos) && pos.x > RAIL_W
-            });
+            && ctx
+                .input(|i| i.pointer.interact_pos())
+                .is_some_and(|pos| !area.response.rect.contains(pos) && !anchor.contains(pos));
         if clicked_outside {
             self.theme_menu = false;
         }
@@ -601,11 +503,11 @@ impl App {
         let alpha = ((life - age) / 0.3).clamp(0.0, 1.0) * enter;
         let lift = 8.0 * (1.0 - enter);
         // The action bar sits at the bottom while a process is selected, so the toast goes above it.
-        let bar = self.screen == Screen::Processes && self.table.selected.is_some_and(|pid| self.proc(pid).is_some());
+        let bar = self.table.selected.is_some_and(|pid| self.proc(pid).is_some());
         let y = if bar { -84.0 } else { -24.0 };
         egui::Area::new(Id::unique("toast"))
             .order(Order::Foreground)
-            .anchor(Align2::CENTER_BOTTOM, vec2(RAIL_W / 2.0, y + lift))
+            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, y + lift))
             .interactable(false)
             .show(ctx, |ui| {
                 ui.set_opacity(alpha);
@@ -627,7 +529,7 @@ impl App {
         ctx.request_repaint();
         ctx.send_viewport_cmd(ViewportCommand::RequestPaintWhileHidden);
         shot.frames += 1;
-        // Waits for enough samples to fill the charts a bit.
+        // Waits for enough samples to fill the charts.
         if !shot.requested && shot.samples >= shot.need && shot.frames >= 8 {
             self.frozen = true;
             let slot = shot.image.clone();
@@ -653,9 +555,21 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        raw_input.events.retain(|e| match e {
+            Event::Key { key: Key::Tab, pressed, modifiers, .. } if modifiers.is_none() => {
+                if *pressed {
+                    self.tab_pressed = true;
+                }
+                false
+            }
+            _ => true,
+        });
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let t = self.variant(&ctx).theme();
+        let t = self.palette(&ctx).theme();
         if self.applied != Some(t) {
             let v = t.visuals();
             ctx.set_visuals_of(egui::Theme::Dark, v.clone());
@@ -665,21 +579,13 @@ impl eframe::App for App {
         self.take_samples();
         self.keys(&ctx);
 
-        Panel::left("rail")
-            .exact_size(RAIL_W)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(Frame::NONE.fill(t.base))
-            .show(ui, |ui| self.rail(ui, &t));
         Frame::NONE.fill(t.base).inner_margin(Margin { left: 24, right: 24, top: 18, bottom: 18 }).show(ui, |ui| {
             ui.set_min_size(ui.available_size());
-            match self.screen {
-                Screen::Processes => views::processes::show(ui, &t, self),
-                Screen::Resources => views::resources::show(ui, &t, self),
-            }
+            views::processes::show(ui, &t, self);
         });
-        if self.screen == Screen::Processes {
-            views::processes::action_bar(&ctx, &t, self);
+        views::processes::action_bar(&ctx, &t, self);
+        if self.theme_menu {
+            self.theme_popup(&ctx, &t);
         }
         self.show_confirm(&ctx, &t);
         self.show_toast(&ctx, &t);
@@ -691,8 +597,16 @@ impl eframe::App for App {
     }
 }
 
+/// The palette when the desktop names no known theme: Rosé Pine in dark mode, Dawn in light mode.
+fn fallback(ctx: &egui::Context) -> Palette {
+    match ctx.system_theme() {
+        Some(egui::Theme::Light) => Palette::RosePineDawn,
+        _ => Palette::RosePine,
+    }
+}
+
 fn theme_row(ui: &mut Ui, t: &Theme, swatch: &Theme, label: &str, note: &str, on: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(260.0, 44.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(300.0, 40.0), Sense::click());
     let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
     let p = ui.painter();
     if on {
@@ -700,45 +614,27 @@ fn theme_row(ui: &mut Ui, t: &Theme, swatch: &Theme, label: &str, note: &str, on
     } else if resp.hovered() {
         p.rect_filled(rect, CornerRadius::same(6), t.hl_med.gamma_multiply(0.7));
     }
-    let chip = Rect::from_min_size(pos2(rect.min.x + 10.0, rect.center().y - 12.0), vec2(40.0, 24.0));
+    let chip = Rect::from_min_size(pos2(rect.min.x + 10.0, rect.center().y - 11.0), vec2(40.0, 22.0));
     p.rect(chip, CornerRadius::same(6), swatch.base, Stroke::new(1.0, t.hl_med), StrokeKind::Inside);
     for (i, c) in [swatch.iris, swatch.foam, swatch.love].into_iter().enumerate() {
         p.circle_filled(pos2(chip.min.x + 10.0 + i as f32 * 10.0, chip.center().y), 3.5, c);
     }
     let x = chip.max.x + 12.0;
-    parts::text(p, pos2(x, rect.center().y - 8.0), Align2::LEFT_CENTER, label, W::SemiBold, 13.0, if on { t.iris } else { t.text });
-    parts::text(p, pos2(x, rect.center().y + 9.0), Align2::LEFT_CENTER, note, W::Medium, 11.0, t.muted);
+    let name_c = if on { t.iris } else { t.text };
+    let r = parts::text(p, pos2(x, rect.center().y), Align2::LEFT_CENTER, label, W::SemiBold, 13.0, name_c);
+    parts::text(p, pos2(r.max.x + 8.0, rect.center().y + 0.5), Align2::LEFT_CENTER, note, W::Medium, 11.0, t.muted);
     if on {
-        parts::icon(p, pos2(rect.max.x - 18.0, rect.center().y), Icon::Check, 14.0, t.iris);
+        parts::icon(p, pos2(rect.max.x - 16.0, rect.center().y), Icon::Check, 14.0, t.iris);
     }
     resp
 }
 
-fn short(v: Variant) -> &'static str {
-    match v {
-        Variant::Main => "Rosé Pine",
-        Variant::Moon => "Moon",
-        Variant::Dawn => "Dawn",
-    }
-}
-
-/// Name in SemiBold and a kbd hint, right of the rail.
-fn tip(ui: &Ui, t: &Theme, at: egui::Pos2, name: &str, key: &str) {
-    let p = ui.ctx().layer_painter(LayerId::new(Order::Tooltip, Id::unique("rail-tip")));
-    let ns = parts::text_size(&p, name, W::SemiBold, 12.0);
-    let ks = if key.is_empty() { vec2(-8.0, 0.0) } else { parts::kbd_size(&p, key) };
-    let w = 10.0 + ns.x + 8.0 + ks.x + 10.0;
-    let r = Rect::from_min_size(at, vec2(w, ns.y.max(ks.y) + 12.0));
-    p.add(t.shadow_sm().as_shape(r, CornerRadius::same(6)));
-    p.rect(r, CornerRadius::same(6), t.overlay, Stroke::new(1.0, t.hl_med), StrokeKind::Inside);
-    let x = parts::text(&p, pos2(r.min.x + 10.0, r.center().y), Align2::LEFT_CENTER, name, W::SemiBold, 12.0, t.text).max.x;
-    if !key.is_empty() {
-        parts::kbd(&p, t, pos2(x + 8.0, r.center().y), key);
-    }
-}
-
 fn hostname() -> String {
     sysinfo::System::host_name().unwrap_or_else(|_| "localhost".into())
+}
+
+fn os_name() -> String {
+    sysinfo::System::name().unwrap_or_default()
 }
 
 fn sysinfo_brand() -> String {

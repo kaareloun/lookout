@@ -1,7 +1,5 @@
 //! Small painted parts the views share. Ported from kanbanana, so both apps look alike. No icon font.
 
-use std::f32::consts::FRAC_PI_2;
-
 use eframe::egui::{
     Align2, Color32, CornerRadius, CursorIcon, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
@@ -17,27 +15,6 @@ pub fn text_size(p: &Painter, s: &str, w: W, size: f32) -> Vec2 {
     p.layout_no_wrap(s.to_string(), font(w, size), Color32::PLACEHOLDER).size()
 }
 
-pub fn arc(c: Pos2, r: f32, a0: f32, a1: f32, n: usize) -> Vec<Pos2> {
-    (0..=n)
-        .map(|i| {
-            let a = a0 + (a1 - a0) * i as f32 / n as f32;
-            c + vec2(a.cos(), a.sin()) * r
-        })
-        .collect()
-}
-
-pub fn dashed_rect(p: &Painter, rect: Rect, r: f32, stroke: Stroke, dash: f32, gap: f32) {
-    let rect = rect.shrink(stroke.width / 2.0);
-    let mut pts = Vec::new();
-    let q = FRAC_PI_2;
-    pts.extend(arc(pos2(rect.max.x - r, rect.min.y + r), r, -q, 0.0, 6));
-    pts.extend(arc(pos2(rect.max.x - r, rect.max.y - r), r, 0.0, q, 6));
-    pts.extend(arc(pos2(rect.min.x + r, rect.max.y - r), r, q, 2.0 * q, 6));
-    pts.extend(arc(pos2(rect.min.x + r, rect.min.y + r), r, 2.0 * q, 3.0 * q, 6));
-    pts.push(pts[0]);
-    p.extend(Shape::dashed_line(&pts, stroke, dash, gap));
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
     Check,
@@ -48,8 +25,6 @@ pub enum Icon {
     Play,
     Stop,
     Skull,
-    List,
-    Gauge,
     Palette,
 }
 
@@ -90,17 +65,6 @@ pub fn icon(p: &Painter, center: Pos2, ic: Icon, size: f32, c: Color32) {
             p.circle_filled(pt(6.3, 7.2), 1.1 * k, c);
             p.circle_filled(pt(9.7, 7.2), 1.1 * k, c);
         }
-        Icon::List => {
-            for y in [4.0, 8.0, 12.0] {
-                line(&[(5.5, y), (13.0, y)]);
-                p.circle_filled(pt(2.8, y), 0.9 * k, c);
-            }
-        }
-        Icon::Gauge => {
-            p.add(Shape::line(arc(pt(8.0, 10.0), 5.5 * k, std::f32::consts::PI, std::f32::consts::TAU, 20), st));
-            line(&[(8.0, 10.0), (11.0, 6.5)]);
-            p.circle_filled(pt(8.0, 10.0), 1.2 * k, c);
-        }
         Icon::Palette => {
             p.circle_stroke(pt(8.0, 8.0), 5.5 * k, st);
             for (x, y) in [(5.6, 6.6), (8.0, 5.0), (10.4, 6.6)] {
@@ -111,13 +75,14 @@ pub fn icon(p: &Painter, center: Pos2, ic: Icon, size: f32, c: Color32) {
     }
 }
 
-/// The app mark: a pulse line in a rounded square.
+/// The app mark, like assets/icon.svg: a dark pulse line on an iris tile.
 pub fn brand(p: &Painter, t: &Theme, rect: Rect) {
-    p.rect_filled(rect, CornerRadius::same(9), Theme::tint(t.iris, 0.16));
-    let k = rect.width() / 28.0;
+    p.rect_filled(rect, CornerRadius::same((rect.width() * 0.24) as u8), t.iris);
+    let k = rect.width() / 512.0;
     let pt = |x: f32, y: f32| rect.min + vec2(x * k, y * k);
-    let pts = vec![pt(5.0, 15.0), pt(9.5, 15.0), pt(11.5, 10.0), pt(14.5, 20.0), pt(17.0, 8.0), pt(19.0, 15.0), pt(23.0, 15.0)];
-    p.add(Shape::line(pts, Stroke::new(2.0, t.iris)));
+    let pts = vec![pt(88.0, 272.0), pt(168.0, 272.0), pt(204.0, 176.0), pt(258.0, 360.0), pt(306.0, 140.0), pt(342.0, 272.0), pt(424.0, 272.0)];
+    let ink = if t.dark { t.base } else { t.text };
+    p.add(Shape::line(pts, Stroke::new((44.0 * k).max(2.0), ink)));
 }
 
 /// A key hint for this platform: macOS calls Alt "Opt", and its Delete key says "⌫".
@@ -153,17 +118,6 @@ pub fn tag(p: &Painter, t: &Theme, left_center: Pos2, s: &str, c: Color32, mono:
     r
 }
 
-pub fn checkbox(p: &Painter, t: &Theme, rect: Rect, on: bool) {
-    if on {
-        p.rect_filled(rect, CornerRadius::same(3), t.iris);
-        let k = rect.width() / 14.0;
-        let pt = |x: f32, y: f32| rect.min + vec2(x * k, y * k);
-        p.add(Shape::line(vec![pt(3.5, 7.2), pt(6.0, 9.6), pt(10.5, 4.6)], Stroke::new(1.6, t.on_accent(t.iris))));
-    } else {
-        p.rect_stroke(rect, CornerRadius::same(3), Stroke::new(1.5, t.hl_high), StrokeKind::Inside);
-    }
-}
-
 /// Segmented control with an optional kbd hint after it. Returns the index the user clicked.
 pub fn segmented(ui: &mut Ui, t: &Theme, id: &str, options: &[&str], active: usize) -> Option<usize> {
     let p = ui.painter().clone();
@@ -195,26 +149,6 @@ pub fn segmented(ui: &mut Ui, t: &Theme, id: &str, options: &[&str], active: usi
         x += w + 2.0;
     }
     clicked
-}
-
-/// Checkbox, label and kbd hint in one pill, like kanbanana's "Assigned to me".
-pub fn toggle(ui: &mut Ui, t: &Theme, label: &str, key: &str, on: bool) -> bool {
-    let p = ui.painter().clone();
-    let ts = text_size(&p, label, W::SemiBold, 12.0);
-    let ks = kbd_size(&p, key);
-    let w = 10.0 + 15.0 + 8.0 + ts.x + 8.0 + ks.x + 10.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-    let hover = motion::toggle(ui.ctx(), resp.id.with("hover"), resp.hovered());
-    let fill = if on { t.surface } else { t.hl_low.gamma_multiply(hover) };
-    p.rect_filled(rect, CornerRadius::same(8), fill);
-    let mid = rect.center().y;
-    let cb = Rect::from_min_size(pos2(rect.min.x + 10.0, mid - 7.5), vec2(15.0, 15.0));
-    checkbox(&p, t, cb, on);
-    let tc = if on { t.text } else { t.subtle.lerp_to_gamma(t.text, hover) };
-    let r = text(&p, pos2(cb.max.x + 8.0, mid), Align2::LEFT_CENTER, label, W::SemiBold, 12.0, tc);
-    kbd(&p, t, pos2(r.max.x + 8.0, mid), key);
-    resp.clicked()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
