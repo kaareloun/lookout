@@ -102,7 +102,7 @@ function Nav() {
 function Hero() {
   return (
     <section className="mx-auto max-w-6xl px-6 pt-10 pb-20 sm:pt-16">
-      <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:items-center">
         <div>
           <h1 className="text-5xl leading-tight font-bold tracking-tight sm:text-6xl">htop, in a window.</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-subtle text-pretty">
@@ -122,7 +122,7 @@ function InstallTabs() {
   const [active, setActive] = useState<(typeof INSTALL)[number]["id"]>("arch");
   const current = INSTALL.find((i) => i.id === active) ?? INSTALL[0];
   return (
-    <div id="install" className="rounded-2xl bg-surface p-2 shadow-window ring-1 ring-hl-med">
+    <div id="install" className="min-w-0 rounded-2xl bg-surface p-2 shadow-window ring-1 ring-hl-med">
       <div role="tablist" aria-label="Install with" className="flex gap-1 p-1">
         {INSTALL.map((i) => (
           <button
@@ -183,7 +183,7 @@ function Shot({ src, alt, className = "", priority = false }: { src: string; alt
 function Facts() {
   return (
     <section className="border-y border-hl-low bg-surface">
-      <dl className="mx-auto grid max-w-6xl gap-x-16 px-6 py-16 lg:grid-cols-2">
+      <dl className="mx-auto grid max-w-6xl grid-cols-1 gap-x-16 px-6 py-16 lg:grid-cols-2">
         {FACTS.map(([label, text]) => (
           <div key={label} className="flex gap-6 border-b border-hl-low py-5 last:border-b-0 lg:nth-last-2:border-b-0">
             <dt className="w-16 shrink-0 pt-0.5 font-mono text-sm text-iris">{label}</dt>
@@ -228,14 +228,14 @@ function Themes() {
 function Keys() {
   return (
     <section id="keys" className="border-y border-hl-low bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-6 py-20 lg:grid-cols-3">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Keys</h2>
           <p className="mt-4 leading-relaxed text-subtle">
             Every action has a key. On a Mac, Backspace works where these say Del.
           </p>
         </div>
-        <dl className="grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:col-span-2">
+        <dl className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-2 lg:col-span-2">
           {KEYS.map(([keys, what]) => (
             <div key={keys.join("+")} className="flex items-center gap-4">
               <dt className="flex w-28 shrink-0 gap-1.5">
