@@ -8,6 +8,7 @@ pub struct Settings {
     pub theme: Choice,
     pub sort: SortKey,
     pub desc: bool,
+    /// Not saved: every start opens the list, the view that answers "what is busy".
     pub tree: bool,
 }
 
@@ -37,7 +38,6 @@ impl Settings {
                 "theme" => s.theme = Choice::from_key(v).unwrap_or(s.theme),
                 "sort" => s.sort = SortKey::from_key(v).unwrap_or(s.sort),
                 "desc" => s.desc = v == "true",
-                "tree" => s.tree = v == "true",
                 _ => {}
             }
         }
@@ -45,7 +45,7 @@ impl Settings {
     }
 
     fn serialize(&self) -> String {
-        format!("theme={}\nsort={}\ndesc={}\ntree={}\n", self.theme.key(), self.sort.key(), self.desc, self.tree)
+        format!("theme={}\nsort={}\ndesc={}\n", self.theme.key(), self.sort.key(), self.desc)
     }
 
     pub fn save(&self) {
@@ -69,8 +69,15 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        let s = Settings { theme: Choice::Fixed(Palette::Nord), sort: SortKey::Mem, desc: false, tree: true };
+        let s = Settings { theme: Choice::Fixed(Palette::Nord), sort: SortKey::Mem, desc: false, tree: false };
         assert_eq!(Settings::parse(&s.serialize()), s);
+    }
+
+    #[test]
+    fn every_start_opens_the_list() {
+        let s = Settings { tree: true, ..Settings::default() };
+        assert!(!Settings::parse(&s.serialize()).tree);
+        assert!(!Settings::parse("tree=true").tree);
     }
 
     #[test]

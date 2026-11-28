@@ -35,7 +35,7 @@ const FACTS: [string, string][] = [
   ["Sort", "Click a column. The busiest rows get a short meter next to the number."],
   ["Tree", "Press Tab to group processes by app and service, yours first. Each group shows its total CPU and memory."],
   ["Stop", "Del sends SIGTERM, Shift+Del sends SIGKILL. Both ask first and report the result."],
-  ["Cores", "One bar per core, with three minutes of history for CPU, memory, swap and load."],
+  ["Cores", "One bar per core over three minutes of CPU history. Memory, swap and load cards fill up to their level."],
   ["Cost", "Around 3% of one core. It samples every 1.5 seconds and redraws only on change."],
   ["Systems", "Linux on Wayland or X11, and macOS on Apple silicon or Intel."],
 ];

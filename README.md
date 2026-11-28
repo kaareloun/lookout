@@ -12,7 +12,8 @@ tree, and stop. All on one screen.
 - **Tree by app**: the tree groups processes by app and service, not under systemd or launchd.
   Your groups come first, and each group shows its total CPU and memory.
 - **Stop a process**: Terminate (SIGTERM) or Kill (SIGKILL), with a confirm step.
-- **At a glance**: a bar per CPU core, and three minutes of CPU, memory, swap and load history.
+- **At a glance**: a bar per CPU core over three minutes of CPU history, and memory, swap and load
+  cards that fill up to their level, with used and total like htop.
 - **Themes**: Rosé Pine (main, moon, dawn), Catppuccin Mocha and Latte, Tokyo Night,
   Gruvbox Dark, Nord and Dracula. *System*, the default, follows your desktop: a GTK theme from
   one of these families picks its palette, any other theme picks dark or light.

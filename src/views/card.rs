@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use eframe::egui::{Align2, Color32, CornerRadius, Id, Painter, Rect, Sense, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, CornerRadius, Id, Mesh, Painter, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 
 use crate::app::HISTORY;
 use crate::sampler::Snapshot;
@@ -16,25 +16,25 @@ pub struct Stat<'a> {
     pub value: String,
     pub value_color: Color32,
     pub sub: String,
-    pub series: &'a VecDeque<f32>,
-    pub max: f32,
-    pub color: Color32,
+    /// How full the resource is, from 0 to 1. The card fills to it.
+    pub level: f32,
 }
 
-/// Name and a corner note on top, a big value with a note under it, and the history line along the bottom.
+/// Name and a corner note on top, a big value with a note under it. The card fills from the left to the level.
 pub fn stat(p: &Painter, t: &Theme, r: Rect, s: &Stat) {
-    p.rect_filled(r, CornerRadius::same(10), t.surface);
+    p.rect_filled(r, CornerRadius::same(RADIUS), t.surface);
+    fill(p, r, s.level, s.value_color);
     head(p, t, r, s.head, &s.corner);
     let v = parts::text(p, pos2(r.min.x + PAD, r.min.y + 52.0), Align2::LEFT_CENTER, &s.value, W::MonoMedium, 22.0, s.value_color);
     parts::text(p, pos2(r.min.x + PAD, v.max.y + 9.0), Align2::LEFT_CENTER, &s.sub, W::Medium, 11.0, t.muted);
-    parts::sparkline(p, history_rect(r), s.series.iter().copied(), s.max, HISTORY, s.color);
 }
 
-/// CPU card: total usage on the left, one bar per core on the right, history along the bottom.
+/// CPU card: total usage on the left, one bar per core on the right, the history behind them.
 /// Hovering a core bar shows its number and usage.
 pub fn cpu(ui: &Ui, t: &Theme, r: Rect, s: &Snapshot, history: &VecDeque<f32>) {
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(10), t.surface);
+    p.rect_filled(r, CornerRadius::same(RADIUS), t.surface);
+    area(p, r, history, 100.0, t.iris);
     let cores = s.cores.len();
     head(p, t, r, "CPU", &format!("{cores} cores · {:.2} GHz", s.freq_mhz as f32 / 1000.0));
     let value_c = t.load(s.cpu_total / 100.0);
@@ -62,15 +62,54 @@ pub fn cpu(ui: &Ui, t: &Theme, r: Rect, s: &Snapshot, history: &VecDeque<f32>) {
             x += bar_w + gap;
         }
     }
-    parts::sparkline(p, history_rect(r), history.iter().copied(), 100.0, HISTORY, t.iris);
+}
+
+const RADIUS: u8 = 10;
+
+/// The last 3 minutes as a soft area behind the card text. The top of the card is `max`.
+fn area(p: &Painter, r: Rect, series: &VecDeque<f32>, max: f32, color: Color32) {
+    // The inset keeps the square fill inside the rounded corners.
+    let inner = r.shrink(3.0);
+    let n = series.len().min(HISTORY);
+    if n < 2 {
+        return;
+    }
+    // The newest value sits at the right edge, so the time scale stays fixed while the history fills up.
+    let step = inner.width() / (HISTORY - 1) as f32;
+    let x0 = inner.right() - step * (n - 1) as f32;
+    let pts: Vec<_> = series
+        .iter()
+        .skip(series.len() - n)
+        .enumerate()
+        .map(|(i, v)| pos2(x0 + step * i as f32, inner.bottom() - (v / max).clamp(0.0, 1.0) * inner.height()))
+        .collect();
+    let mut mesh = Mesh::default();
+    for pt in &pts {
+        mesh.colored_vertex(*pt, Theme::tint(color, 0.24));
+        mesh.colored_vertex(pos2(pt.x, inner.bottom()), Theme::tint(color, 0.03));
+    }
+    for i in 0..(pts.len() as u32 - 1) {
+        let a = i * 2;
+        mesh.add_triangle(a, a + 1, a + 2);
+        mesh.add_triangle(a + 1, a + 3, a + 2);
+    }
+    p.add(Shape::mesh(mesh));
+    p.add(Shape::line(pts, Stroke::new(1.0, Theme::tint(color, 0.3))));
+}
+
+/// The card fills from the left up to `frac`, like an htop meter.
+fn fill(p: &Painter, r: Rect, frac: f32, color: Color32) {
+    let w = r.width() * frac.clamp(0.0, 1.0);
+    if w < 0.5 {
+        return;
+    }
+    let right = if r.width() - w < RADIUS as f32 { RADIUS } else { 0 };
+    let corners = CornerRadius { nw: RADIUS, sw: RADIUS, ne: right, se: right };
+    p.rect_filled(Rect::from_min_max(r.min, pos2(r.min.x + w, r.max.y)), corners, Theme::tint(color, 0.2));
 }
 
 fn head(p: &Painter, t: &Theme, r: Rect, name: &str, corner: &str) {
     let top = r.min.y + 20.0;
     parts::text(p, pos2(r.min.x + PAD, top), Align2::LEFT_CENTER, name, W::SemiBold, 13.0, t.text);
     parts::text(p, pos2(r.max.x - PAD, top), Align2::RIGHT_CENTER, corner, W::MonoMedium, 11.0, t.muted);
-}
-
-fn history_rect(r: Rect) -> Rect {
-    Rect::from_min_max(pos2(r.min.x + PAD, r.max.y - 30.0), pos2(r.max.x - PAD, r.max.y - 10.0))
 }

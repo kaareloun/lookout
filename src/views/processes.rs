@@ -143,48 +143,52 @@ fn cards(ui: &mut Ui, t: &Theme, app: &App) {
     let cores = s.cores.len().max(1) as f32;
     let mem = frac(s.mem_used, s.mem_total);
     let swap = frac(s.swap_used, s.swap_total);
-    let load_max = h.load.iter().copied().fold(cores * 0.5, f32::max);
     let busy = s.load[0] as f32 / cores;
+    let pct = |f: f32| format!("{:.0}%", f * 100.0);
+    // Colors follow the shown percent, so "85%" is never drawn in the color for 84%.
+    let level = |f: f32| t.load((f * 100.0).round() / 100.0);
     card::cpu(ui, t, rects[0], s, &h.cpu);
     let stats = [
         card::Stat {
             head: "Memory",
-            corner: format!("{:.0}%", mem * 100.0),
-            value: format::gib(s.mem_used),
-            value_color: t.load(mem),
-            sub: format!("of {}", format::gib(s.mem_total)),
-            series: &h.mem,
-            max: 100.0,
-            color: t.foam,
+            corner: pct(mem),
+            value: format::used_of(s.mem_used, s.mem_total),
+            value_color: level(mem),
+            sub: format!("{} free", format::gib(s.mem_total.saturating_sub(s.mem_used))),
+            level: mem,
         },
         card::Stat {
             head: "Swap",
-            corner: if s.swap_total == 0 { "off".into() } else { format!("{:.0}%", swap * 100.0) },
-            value: format::gib(s.swap_used),
-            value_color: if swap > 0.5 { t.gold } else { t.text },
-            sub: format!("of {}", format::gib(s.swap_total)),
-            series: &h.swap,
-            max: 100.0,
-            color: t.gold,
+            corner: if s.swap_total == 0 { String::new() } else { pct(swap) },
+            value: if s.swap_total == 0 { "off".into() } else { format::used_of(s.swap_used, s.swap_total) },
+            value_color: if s.swap_total == 0 { t.muted } else { level(swap) },
+            sub: if s.swap_total == 0 { "No swap space".into() } else { format!("{} free", format::gib(s.swap_total.saturating_sub(s.swap_used))) },
+            level: swap,
         },
         card::Stat {
-            head: "Load average",
-            corner: format!("{:.0}% busy", busy * 100.0),
-            value: format!("{:.2}", s.load[0]),
-            value_color: t.load(busy),
-            sub: format!("5 min {:.2} · 15 min {:.2}", s.load[1], s.load[2]),
-            series: &h.load,
-            max: load_max,
-            color: t.rose,
+            head: "Load",
+            corner: format!("5m {:.2} · 15m {:.2}", s.load[1], s.load[2]),
+            value: format!("{:.1} / {}", s.load[0], s.cores.len()),
+            value_color: level(busy),
+            sub: "Processes running or waiting / cores".into(),
+            level: busy,
         },
     ];
     for (r, stat) in rects[1..].iter().zip(&stats) {
         card::stat(ui.painter(), t, *r, stat);
     }
+    ui.interact(rects[1], Id::unique("memory-card"), Sense::hover()).on_hover_text(
+        "RAM that apps and the system use. The file cache does not count: the system frees it when apps need the space.",
+    );
+    ui.interact(rects[2], Id::unique("swap-card"), Sense::hover()).on_hover_text(
+        "Disk space that holds memory when RAM runs out.\n\
+         High swap with high memory makes apps slow, because the disk is much slower than RAM.",
+    );
     let n = s.cores.len();
     ui.interact(rects[3], Id::unique("load-card"), Sense::hover()).on_hover_text(format!(
-        "Processes that run or wait for a CPU, on average over the last minute.\n\
-         With {n} cores, {n} means every core is busy. More than {n} means processes wait in a queue."
+        "The average number of processes that run on a CPU or wait for one, over the last minute.\n\
+         Processes that wait for the disk count too, so heavy swapping raises it.\n\
+         With {n} cores, a load of {n} keeps every core busy. Above {n}, processes wait in a queue."
     ));
 }
 

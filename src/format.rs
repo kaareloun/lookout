@@ -18,6 +18,12 @@ pub fn gib(b: u64) -> String {
     if g < 10.0 { format!("{g:.2} GiB") } else { format!("{g:.1} GiB") }
 }
 
+/// Used and total size like htop's meters: `9.7 / 15.2 GiB`.
+pub fn used_of(used: u64, total: u64) -> String {
+    let g = |b: u64| b as f64 / (KIB * KIB * KIB);
+    format!("{:.1} / {:.1} GiB", g(used), g(total))
+}
+
 /// CPU time like htop's TIME+ column: `m:ss.cc` under an hour, `h:mm:ss` after.
 pub fn cpu_time(ms: u64) -> String {
     let total_s = ms / 1000;
@@ -39,9 +45,10 @@ pub fn uptime(secs: u64) -> String {
 }
 
 /// A working folder that names a project, with the home folder as `~`: `~/Code/shop`.
-/// The root and home folders name no project, so they give `None`.
+/// The root and home folders name no project, so they give `None`. So do `/proc` folders,
+/// where browser sandboxes put their processes.
 pub fn project_folder(path: &str, home: Option<&str>) -> Option<String> {
-    if path == "/" || Some(path) == home {
+    if path == "/" || Some(path) == home || path.starts_with("/proc/") {
         return None;
     }
     match home.and_then(|h| path.strip_prefix(h)) {
@@ -60,6 +67,7 @@ mod tests {
         assert_eq!(bytes_short(48 * 1024 * 1024 + 200 * 1024), "48.2M");
         assert_eq!(bytes_short(3 * 1024 * 1024 * 1024 / 2), "1.50G");
         assert_eq!(gib(16 * 1024 * 1024 * 1024), "16.0 GiB");
+        assert_eq!(used_of(9 * 1024 * 1024 * 1024 + 700 * 1024 * 1024, 16 * 1024 * 1024 * 1024), "9.7 / 16.0 GiB");
     }
 
     #[test]
@@ -78,5 +86,6 @@ mod tests {
         assert_eq!(project_folder("/srv/app", None).as_deref(), Some("/srv/app"));
         assert_eq!(project_folder("/home/me", home), None);
         assert_eq!(project_folder("/", home), None);
+        assert_eq!(project_folder("/proc/905706/fdinfo", home), None);
     }
 }

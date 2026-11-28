@@ -57,9 +57,6 @@ impl Options {
 #[derive(Default)]
 pub struct History {
     pub cpu: VecDeque<f32>,
-    pub mem: VecDeque<f32>,
-    pub swap: VecDeque<f32>,
-    pub load: VecDeque<f32>,
 }
 
 fn push(q: &mut VecDeque<f32>, v: f32) {
@@ -72,9 +69,6 @@ fn push(q: &mut VecDeque<f32>, v: f32) {
 impl History {
     fn add(&mut self, s: &Snapshot) {
         push(&mut self.cpu, s.cpu_total);
-        push(&mut self.mem, frac(s.mem_used, s.mem_total) * 100.0);
-        push(&mut self.swap, frac(s.swap_used, s.swap_total) * 100.0);
-        push(&mut self.load, s.load[0] as f32);
     }
 }
 

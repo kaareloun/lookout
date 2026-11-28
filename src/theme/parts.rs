@@ -1,7 +1,7 @@
 //! Small painted parts the views share. Ported from kanbanana, so both apps look alike. No icon font.
 
 use eframe::egui::{
-    Align2, Color32, CornerRadius, CursorIcon, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
+    Align2, Color32, CornerRadius, CursorIcon, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
 };
 
@@ -212,37 +212,6 @@ pub fn meter(p: &Painter, t: &Theme, rect: Rect, frac: f32, c: Color32) {
         let w = (rect.width() * frac).max(rect.height());
         p.rect_filled(Rect::from_min_size(rect.min, vec2(w, rect.height())), r, c);
     }
-}
-
-/// History line with a soft fill under it. `values` run from 0 to `max`, oldest first.
-/// The newest value sits at the right edge, so `slots` fixes the time scale before the history fills up.
-pub fn sparkline(p: &Painter, rect: Rect, values: impl ExactSizeIterator<Item = f32>, max: f32, slots: usize, c: Color32) {
-    let skip = values.len().saturating_sub(slots);
-    let n = values.len() - skip;
-    if n < 2 || slots < 2 {
-        return;
-    }
-    let step = rect.width() / (slots - 1) as f32;
-    let x0 = rect.right() - step * (n - 1) as f32;
-    let pts: Vec<Pos2> = values
-        .skip(skip)
-        .enumerate()
-        .map(|(i, v)| pos2(x0 + step * i as f32, rect.bottom() - (v / max).clamp(0.0, 1.0) * rect.height()))
-        .collect();
-    let mut mesh = Mesh::default();
-    let top = Theme::tint(c, 0.28);
-    let bottom = Theme::tint(c, 0.02);
-    for pt in &pts {
-        mesh.colored_vertex(*pt, top);
-        mesh.colored_vertex(pos2(pt.x, rect.bottom()), bottom);
-    }
-    for i in 0..(pts.len() as u32 - 1) {
-        let a = i * 2;
-        mesh.add_triangle(a, a + 1, a + 2);
-        mesh.add_triangle(a + 1, a + 3, a + 2);
-    }
-    p.add(Shape::mesh(mesh));
-    p.add(Shape::line(pts, Stroke::new(1.5, c)));
 }
 
 /// Floating panel frame: overlay fill, hairline border, small shadow. Menus, toasts and the action bar use it.
