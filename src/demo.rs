@@ -1,6 +1,7 @@
 //! Made-up system data for `--demo`. Screenshots for the README and the website use it,
 //! so they never show the paths or process names of a real machine.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::sampler::{Proc, Snapshot};
@@ -79,6 +80,16 @@ const CWDS: &[(u32, &str)] = &[
     (2410, "Code/shop"),
 ];
 
+/// cgroups of the desktop session and the apps started from it. Children get their parent's cgroup.
+const CGROUPS: &[(u32, &str)] = &[
+    (1180, "session-2.scope"),
+    (1270, "app-kitty-1270.scope"),
+    (1420, "app-firefox-1420.scope"),
+    (1530, "app-spotify-1530.scope"),
+    (1561, "app-telegram-1561.scope"),
+    (1590, "app-lookout-1590.scope"),
+];
+
 pub struct Demo {
     me: u32,
     tick: u64,
@@ -115,11 +126,16 @@ impl Demo {
         let user: Arc<str> = Arc::from("alex");
         let root: Arc<str> = Arc::from("root");
         let home = dirs::home_dir().unwrap_or_default();
+        let mut cgroups: HashMap<u32, &str> = HashMap::new();
         let mut procs = Vec::with_capacity(PROCS.len());
         for (i, &(pid, ppid, mine, name, cmd, cpu, mem, threads)) in PROCS.iter().enumerate() {
             let cpu = if cpu > 0.0 { (cpu * (0.6 + 0.8 * self.rand()) * (0.5 + busy)).max(0.0) } else { 0.0 };
             self.cpu_time[i] += cpu * 15.0;
             let kernel = ppid == 2 || pid == 2;
+            let cgroup = CGROUPS.iter().find(|c| c.0 == pid).map(|c| c.1).or_else(|| cgroups.get(&ppid).copied());
+            if let Some(c) = cgroup {
+                cgroups.insert(pid, c);
+            }
             procs.push(Proc {
                 pid,
                 ppid: (ppid != 0).then_some(ppid),
@@ -134,7 +150,7 @@ impl Demo {
                 cmd: cmd.into(),
                 kernel,
                 cwd: CWDS.iter().find(|c| c.0 == pid).map(|c| home.join(c.1).to_string_lossy().into_owned()),
-                cgroup: None,
+                cgroup: cgroup.map(String::from),
             });
         }
         let mem_total = 32 * GIB;

@@ -228,7 +228,7 @@ fn search(ui: &mut Ui, t: &Theme, app: &mut App, rect: Rect) {
     parts::icon(&p, pos2(rect.min.x + 18.0, rect.center().y), Icon::Search, 14.0, if focused { t.iris } else { t.muted });
     let right_slot = 34.0;
     let inner = Rect::from_min_max(pos2(rect.min.x + 34.0, rect.min.y + 1.0), pos2(rect.max.x - right_slot, rect.max.y - 1.0));
-    let hint = egui::RichText::new("Filter name, command, folder, user, PID").font(font(W::Medium, 13.0)).color(t.muted);
+    let hint = egui::RichText::new("Filter name, command, folder, PID").font(font(W::Medium, 13.0)).color(t.muted);
     let edit = TextEdit::singleline(&mut app.filter)
         .id(id)
         .frame(egui::Frame::NONE)

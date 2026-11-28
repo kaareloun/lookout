@@ -30,12 +30,14 @@ const INSTALL = [
 ] as const;
 
 const FACTS: [string, string][] = [
-  ["Filter", "Press / and type part of a name, a command line, a user or a PID."],
+  ["Filter", "Press / and type part of a name, a command line, a folder, a user or a PID."],
+  ["Folder", "Your processes show the folder they run in, so a dev server you forgot shows its project."],
   ["Sort", "Click a column. The busiest rows get a short meter next to the number."],
-  ["Tree", "Press Tab and every process sits under the one that started it."],
+  ["Tree", "Press Tab to group processes by app and service, yours first. Each group shows its total CPU and memory."],
   ["Stop", "Del sends SIGTERM, Shift+Del sends SIGKILL. Both ask first and report the result."],
   ["Cores", "One bar per core, with three minutes of history for CPU, memory, swap and load."],
   ["Cost", "Around 3% of one core. It samples every 1.5 seconds and redraws only on change."],
+  ["Systems", "Linux on Wayland or X11, and macOS on Apple silicon or Intel."],
 ];
 
 const KEYS: [string[], string][] = [
@@ -113,7 +115,7 @@ function Hero() {
         </div>
         <InstallTabs />
       </div>
-      <Shot src={processesShot} alt="Lookout in Rosé Pine: a bar per CPU core, memory, swap, load average and the process list" className="mt-16" priority />
+      <Shot src={processesShot} alt="Lookout in Rosé Pine: a bar per CPU core, memory, swap, load average and the process list with the folder of each process" className="mt-16" priority />
     </section>
   );
 }
@@ -220,7 +222,7 @@ function Themes() {
           ))}
         </ul>
       </div>
-      <Shot src={treeShot} alt="The tree view in Catppuccin Latte, with a process selected and the Terminate and Kill buttons" className="mt-14" />
+      <Shot src={treeShot} alt="The tree view in Catppuccin Latte: processes grouped by app with their total CPU and memory, and a selected process with the Terminate and Kill buttons" className="mt-14" />
     </section>
   );
 }
