@@ -3,24 +3,24 @@
 class Lookout < Formula
   desc "Fast, good-looking system monitor with Rosé Pine themes"
   homepage "https://lookout.kaarel.dev"
-  version "0.1.1"
+  version "0.2.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/kaareloun/lookout/releases/download/v0.1.1/lookout-v0.1.1-aarch64-apple-darwin.tar.gz"
-      sha256 "8fd44fcff04f3958c5d834ec4355c293a80fa30e27174f05155fcada567f41af"
+      url "https://github.com/kaareloun/lookout/releases/download/v0.2.0/lookout-v0.2.0-aarch64-apple-darwin.tar.gz"
+      sha256 "b106070b53cbc66d099583d9274cc075f22e1500b63866c172b8a4e4e929970f"
     end
     on_intel do
-      url "https://github.com/kaareloun/lookout/releases/download/v0.1.1/lookout-v0.1.1-x86_64-apple-darwin.tar.gz"
-      sha256 "8090b7f35d238bc6c35186ee401a1ac47190a07c26d4a0016915cf3b3c892993"
+      url "https://github.com/kaareloun/lookout/releases/download/v0.2.0/lookout-v0.2.0-x86_64-apple-darwin.tar.gz"
+      sha256 "32173e305a68ade7eb2063327b232de0ed38d3d3fdd12427b6e3c5aabf910cfa"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/kaareloun/lookout/releases/download/v0.1.1/lookout-v0.1.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "94128e180e46ec39f9ec714c96f9313ff2b315214fe2062c6af83dd531ab2c1a"
+      url "https://github.com/kaareloun/lookout/releases/download/v0.2.0/lookout-v0.2.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "502f88e09d819fd17ca75cf74e5e120aa596bf0f42f57b347d3bec8f31615895"
     end
   end
 
