@@ -128,6 +128,7 @@ pub struct App {
     frozen: bool,
     /// Our uid. The table shows our own user name brighter than others.
     pub me: u32,
+    pub home: Option<String>,
     pub host: String,
     pub os: String,
     pub cpu_brand: String,
@@ -196,6 +197,7 @@ impl App {
             paused: false,
             frozen: false,
             me,
+            home: dirs::home_dir().map(|h| h.to_string_lossy().into_owned()),
             host,
             os,
             cpu_brand,
@@ -223,7 +225,13 @@ impl App {
     }
 
     pub fn view(&self) -> View {
-        View { sort: self.settings.sort, desc: self.settings.desc, tree: self.settings.tree, filter: self.filter.clone() }
+        View {
+            sort: self.settings.sort,
+            desc: self.settings.desc,
+            tree: self.settings.tree,
+            filter: self.filter.clone(),
+            me: self.me,
+        }
     }
 
     pub fn proc(&self, pid: u32) -> Option<&Proc> {

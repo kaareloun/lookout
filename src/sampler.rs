@@ -31,6 +31,10 @@ pub struct Proc {
     pub name: String,
     pub cmd: String,
     pub kernel: bool,
+    /// The working folder. It tells which project a dev server or a build runs in.
+    pub cwd: Option<String>,
+    /// The cgroup v2 path on Linux. The tree starts a new group where it changes.
+    pub cgroup: Option<String>,
 }
 
 pub struct Snapshot {
@@ -106,6 +110,7 @@ impl Sampler {
                 .with_memory()
                 .with_user(UpdateKind::OnlyIfNotSet)
                 .with_cmd(UpdateKind::OnlyIfNotSet)
+                .with_cwd(UpdateKind::Always)
                 .with_tasks(),
         );
     }
@@ -142,11 +147,12 @@ impl Sampler {
                 let name = p.name().to_string_lossy().into_owned();
                 let cmd = p.cmd().iter().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" ");
                 let sys_uid = p.user_id().cloned();
+                let pid = p.pid().as_u32();
                 let uid = sys_uid.as_ref().map(|u| **u).unwrap_or(0);
                 (
                     sys_uid,
                     Proc {
-                        pid: p.pid().as_u32(),
+                        pid,
                         ppid: p.parent().map(|pp| pp.as_u32()),
                         uid,
                         user: Arc::from(""),
@@ -158,6 +164,8 @@ impl Sampler {
                         cmd,
                         name,
                         kernel: p.thread_kind() == Some(ThreadKind::Kernel),
+                        cwd: p.cwd().map(|c| c.to_string_lossy().into_owned()).filter(|c| !c.is_empty()),
+                        cgroup: cgroup(pid),
                     },
                 )
             })
@@ -187,6 +195,18 @@ impl Sampler {
             system_theme,
         }
     }
+}
+
+// Apps and services can move to another cgroup soon after they start, so this reads it on every sample.
+#[cfg(target_os = "linux")]
+fn cgroup(pid: u32) -> Option<String> {
+    let text = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+    text.lines().find_map(|l| l.strip_prefix("0::")).map(|c| c.trim().to_string())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn cgroup(_pid: u32) -> Option<String> {
+    None
 }
 
 /// The one-letter states that `ps` and htop show.

@@ -8,7 +8,7 @@ use eframe::egui::{
 use super::{card, title};
 use crate::app::{App, SEARCH_ID, frac};
 use crate::format;
-use crate::procs::SortKey;
+use crate::procs::{Row, SortKey, Usage};
 use crate::sampler::Proc;
 use crate::signal::Sig;
 use crate::theme::parts::{self, Btn, Icon};
@@ -228,7 +228,7 @@ fn search(ui: &mut Ui, t: &Theme, app: &mut App, rect: Rect) {
     parts::icon(&p, pos2(rect.min.x + 18.0, rect.center().y), Icon::Search, 14.0, if focused { t.iris } else { t.muted });
     let right_slot = 34.0;
     let inner = Rect::from_min_max(pos2(rect.min.x + 34.0, rect.min.y + 1.0), pos2(rect.max.x - right_slot, rect.max.y - 1.0));
-    let hint = egui::RichText::new("Filter name, command, user, PID").font(font(W::Medium, 13.0)).color(t.muted);
+    let hint = egui::RichText::new("Filter name, command, folder, user, PID").font(font(W::Medium, 13.0)).color(t.muted);
     let edit = TextEdit::singleline(&mut app.filter)
         .id(id)
         .frame(egui::Frame::NONE)
@@ -326,9 +326,10 @@ fn table(ui: &mut Ui, t: &Theme, app: &mut App) {
         }
     }
     let rows = &app.table.rows;
-    // The memory meter compares with the largest process. Against total RAM most rows would read 0.
-    let mem_max = snap.procs.iter().map(|p| p.mem).max().unwrap_or(0);
+    // The memory meter compares with the largest row. Against total RAM most rows would read 0.
+    let mem_max = rows.iter().map(|r| r.usage.mem).max().unwrap_or(0);
     let me = app.me;
+    let home = app.home.as_deref();
     let out = ui
         .scope_builder(UiBuilder::new().max_rect(body), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -337,7 +338,7 @@ fn table(ui: &mut Ui, t: &Theme, app: &mut App) {
                     let proc = &snap.procs[row.idx];
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                     let on = selected == Some(proc.pid);
-                    paint_row(ui, t, r, proc, &row.prefix, on, resp.hovered(), mem_max, me, cmd_w);
+                    paint_row(ui, t, r, proc, row, on, resp.hovered(), mem_max, me, home, cmd_w);
                     if resp.clicked() || resp.secondary_clicked() {
                         acts.push(Act::Select(proc.pid));
                     }
@@ -368,8 +369,23 @@ fn sort_arrow(p: &egui::Painter, c: egui::Pos2, desc: bool, color: Color32) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn paint_row(ui: &Ui, t: &Theme, r: Rect, proc: &Proc, prefix: &str, on: bool, hover: bool, mem_max: u64, me: u32, cmd_w: f32) {
+fn paint_row(
+    ui: &Ui,
+    t: &Theme,
+    r: Rect,
+    proc: &Proc,
+    row: &Row,
+    on: bool,
+    hover: bool,
+    mem_max: u64,
+    me: u32,
+    home: Option<&str>,
+    cmd_w: f32,
+) {
     let p = ui.painter();
+    if row.divider {
+        p.hline(r.x_range().shrink(8.0), r.min.y, Stroke::new(1.0, t.hl_med));
+    }
     let fill_rect = r.shrink2(vec2(6.0, 1.0));
     if on {
         p.rect_filled(fill_rect, CornerRadius::same(6), Theme::tint(t.iris, 0.16));
@@ -398,12 +414,13 @@ fn paint_row(ui: &Ui, t: &Theme, r: Rect, proc: &Proc, prefix: &str, on: bool, h
         let m = Rect::from_min_size(pos2(cr.min.x, mid - 2.0), vec2(28.0, 4.0));
         parts::meter(p, t, m, f, c);
     };
-    let cpu_f = proc.cpu / 100.0;
+    let u = &row.usage;
+    let cpu_f = u.cpu / 100.0;
     bar(2, cpu_f, t.load(cpu_f));
-    right(2, &format!("{:.1}", proc.cpu), W::Mono, if proc.cpu < 0.05 { t.muted } else { t.text });
-    bar(3, frac(proc.mem, mem_max), t.foam);
-    right(3, &format::bytes_short(proc.mem), W::Mono, if proc.mem == 0 { t.muted } else { t.text });
-    right(4, &proc.threads.to_string(), W::Mono, t.subtle);
+    right(2, &format!("{:.1}", u.cpu), W::Mono, if u.cpu < 0.05 { t.muted } else { t.text });
+    bar(3, frac(u.mem, mem_max), t.foam);
+    right(3, &format::bytes_short(u.mem), W::Mono, if u.mem == 0 { t.muted } else { t.text });
+    right(4, &u.threads.to_string(), W::Mono, t.subtle);
     let sc = match proc.state {
         'R' => t.foam,
         'D' => t.gold,
@@ -412,15 +429,22 @@ fn paint_row(ui: &Ui, t: &Theme, r: Rect, proc: &Proc, prefix: &str, on: bool, h
         _ => t.muted,
     };
     parts::text(p, pos2(cell(5).center().x, mid), Align2::CENTER_CENTER, &proc.state.to_string(), W::MonoMedium, 12.0, sc);
-    right(6, &format::cpu_time(proc.cpu_time_ms), W::Mono, t.subtle);
+    right(6, &format::cpu_time(u.cpu_time_ms), W::Mono, t.subtle);
 
     let mut job = LayoutJob::default();
     let fmt = |w: W, size: f32, c: Color32| TextFormat { font_id: font(w, size), color: c, valign: Align::Center, ..Default::default() };
-    if !prefix.is_empty() {
-        job.append(prefix, 0.0, fmt(W::Mono, 12.0, t.hl_high));
+    if !row.prefix.is_empty() {
+        job.append(&row.prefix, 0.0, fmt(W::Mono, 12.0, t.hl_high));
     }
     let name_c = if on { t.iris } else if proc.kernel { t.subtle } else { t.text };
     job.append(&proc.name, 0.0, fmt(W::Medium, 13.0, name_c));
+    // The usage columns of this row include its descendants. The count says so.
+    if row.descendants > 0 {
+        job.append(&format!("+{}", row.descendants), 6.0, fmt(W::MonoMedium, 11.0, t.subtle));
+    }
+    if let Some(dir) = folder(proc, me, home) {
+        job.append(&dir, 10.0, fmt(W::Mono, 11.0, t.foam));
+    }
     let args = command_tail(proc);
     if !args.is_empty() {
         job.append(args, 10.0, fmt(W::Mono, 11.0, t.muted));
@@ -428,6 +452,14 @@ fn paint_row(ui: &Ui, t: &Theme, r: Rect, proc: &Proc, prefix: &str, on: bool, h
     job.wrap = TextWrapping::truncate_at_width(cmd_w);
     let g = p.layout_job(job);
     p.galley(pos2(xs[7], mid - g.size().y / 2.0), g, t.text);
+}
+
+/// Only for our own processes: those are the dev servers and builds we look for.
+fn folder(proc: &Proc, me: u32, home: Option<&str>) -> Option<String> {
+    if proc.uid != me {
+        return None;
+    }
+    format::project_folder(proc.cwd.as_deref()?, home)
 }
 
 /// The command line without a first word that only repeats the process name.
@@ -463,6 +495,12 @@ fn row_menu(ui: &mut Ui, t: &Theme, proc: &Proc, acts: &mut Vec<Act>) {
         acts.push(Act::Copy(if proc.cmd.is_empty() { proc.name.clone() } else { proc.cmd.clone() }));
         ui.close();
     }
+    if let Some(cwd) = &proc.cwd
+        && parts::menu_item(ui, t, Icon::Copy, "Copy folder", None, false, w).clicked()
+    {
+        acts.push(Act::Copy(cwd.clone()));
+        ui.close();
+    }
 }
 
 /// Floating bar for the selected process, at the bottom of the window.
@@ -471,6 +509,11 @@ pub fn action_bar(ctx: &egui::Context, t: &Theme, app: &mut App) {
         return;
     }
     let Some(proc) = app.table.selected.and_then(|pid| app.proc(pid)).cloned() else { return };
+    let row = app.table.rows.iter().find(|r| app.snap.as_ref().is_some_and(|s| s.procs[r.idx].pid == proc.pid));
+    let (usage, descendants) = match row {
+        Some(r) => (r.usage, r.descendants),
+        None => (Usage { cpu: proc.cpu, mem: proc.mem, ..Default::default() }, 0),
+    };
     let mut act = None;
     egui::Area::new(Id::unique("action-bar"))
         .order(Order::Foreground)
@@ -493,7 +536,10 @@ pub fn action_bar(ctx: &egui::Context, t: &Theme, app: &mut App) {
                     let tw = parts::text_size(&p, &label, W::MonoMedium, 11.0).x + 16.0;
                     let (r, _) = ui.allocate_exact_size(vec2(tw, 28.0), Sense::hover());
                     parts::tag(&p, t, r.left_center(), &label, t.iris, true);
-                    let meta = format!("{} · {:.1}% CPU · {}", proc.user, proc.cpu, format::bytes_short(proc.mem));
+                    let mut meta = format!("{} · {:.1}% CPU · {}", proc.user, usage.cpu, format::bytes_short(usage.mem));
+                    if descendants > 0 {
+                        meta.push_str(&format!(" with {descendants} child processes"));
+                    }
                     ui.label(egui::RichText::new(meta).font(font(W::Medium, 12.0)).color(t.muted));
                     ui.add_space(8.0);
                     if parts::button(ui, t, "Copy PID", Btn::Ghost, Some(Icon::Copy), None).clicked() {

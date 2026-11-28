@@ -6,8 +6,11 @@ tree, and stop. All on one screen.
 
 ![Lookout process list](site/src/assets/screenshots/processes.png)
 
-- **Processes**: sort by any column, filter by name, command, user or PID, and press Tab for the
-  tree view.
+- **Processes**: sort by any column, filter by name, command, folder, user or PID, and press Tab
+  for the tree view. Each of your processes shows the folder it runs in, so a stray dev server
+  shows its project.
+- **Tree by app**: the tree groups processes by app and service, not under systemd or launchd.
+  Your groups come first, and each group shows its total CPU and memory.
 - **Stop a process**: Terminate (SIGTERM) or Kill (SIGKILL), with a confirm step.
 - **At a glance**: a bar per CPU core, and three minutes of CPU, memory, swap and load history.
 - **Themes**: Rosé Pine (main, moon, dawn), Catppuccin Mocha and Latte, Tokyo Night,

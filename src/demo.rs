@@ -58,10 +58,25 @@ const PROCS: &[DemoProc] = &[
     (2131, 2100, false, "containerd", "containerd --config /var/run/docker/containerd/containerd.toml", 0.2, 48, 14),
     (2210, 1, false, "sshd", "sshd: /usr/bin/sshd -D [listener] 0 of 10-100 startups", 0.0, 9, 1),
     (2300, 1, false, "cupsd", "/usr/bin/cupsd -l", 0.0, 11, 1),
+    (2400, 1, true, "node", "node node_modules/.bin/vite --port 5173", 1.2, 164, 11),
+    (2410, 2400, true, "esbuild", "node_modules/@esbuild/linux-x64/bin/esbuild --service=0.25.0 --ping", 0.3, 28, 9),
     (2, 0, false, "kthreadd", "", 0.0, 0, 1),
     (31, 2, false, "kworker/3:1-events", "", 0.1, 0, 1),
     (32, 2, false, "ksoftirqd/3", "", 0.0, 0, 1),
     (44, 2, false, "kswapd0", "", 0.0, 0, 1),
+];
+
+/// Working folders, under the home folder of whoever runs the demo.
+const CWDS: &[(u32, &str)] = &[
+    (1288, "Code/lookout"),
+    (1302, "Code/lookout"),
+    (1340, "Code/lookout"),
+    (1355, "Code/lookout"),
+    (1381, "Code/lookout"),
+    (1390, "Code/lookout"),
+    (1391, "Code/lookout"),
+    (2400, "Code/shop"),
+    (2410, "Code/shop"),
 ];
 
 pub struct Demo {
@@ -99,6 +114,7 @@ impl Demo {
 
         let user: Arc<str> = Arc::from("alex");
         let root: Arc<str> = Arc::from("root");
+        let home = dirs::home_dir().unwrap_or_default();
         let mut procs = Vec::with_capacity(PROCS.len());
         for (i, &(pid, ppid, mine, name, cmd, cpu, mem, threads)) in PROCS.iter().enumerate() {
             let cpu = if cpu > 0.0 { (cpu * (0.6 + 0.8 * self.rand()) * (0.5 + busy)).max(0.0) } else { 0.0 };
@@ -117,6 +133,8 @@ impl Demo {
                 name: name.into(),
                 cmd: cmd.into(),
                 kernel,
+                cwd: CWDS.iter().find(|c| c.0 == pid).map(|c| home.join(c.1).to_string_lossy().into_owned()),
+                cgroup: None,
             });
         }
         let mem_total = 32 * GIB;

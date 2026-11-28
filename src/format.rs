@@ -38,6 +38,18 @@ pub fn uptime(secs: u64) -> String {
     }
 }
 
+/// A working folder that names a project, with the home folder as `~`: `~/Code/shop`.
+/// The root and home folders name no project, so they give `None`.
+pub fn project_folder(path: &str, home: Option<&str>) -> Option<String> {
+    if path == "/" || Some(path) == home {
+        return None;
+    }
+    match home.and_then(|h| path.strip_prefix(h)) {
+        Some(rest) if rest.starts_with('/') => Some(format!("~{rest}")),
+        _ => Some(path.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +68,15 @@ mod tests {
         assert_eq!(cpu_time(3_725_000), "1:02:05");
         assert_eq!(uptime(59), "0m");
         assert_eq!(uptime(3 * 86_400 + 4 * 3600 + 12 * 60), "3d 4h 12m");
+    }
+
+    #[test]
+    fn folders() {
+        let home = Some("/home/me");
+        assert_eq!(project_folder("/home/me/Code/shop", home).as_deref(), Some("~/Code/shop"));
+        assert_eq!(project_folder("/home/menu", home).as_deref(), Some("/home/menu"));
+        assert_eq!(project_folder("/srv/app", None).as_deref(), Some("/srv/app"));
+        assert_eq!(project_folder("/home/me", home), None);
+        assert_eq!(project_folder("/", home), None);
     }
 }
